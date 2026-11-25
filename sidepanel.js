@@ -86,6 +86,8 @@ const state = {
   locateOnNextRender: false,
   overlayMode: "",
   overlayTabId: null,
+  overlayWord: false,
+  wordHighlightTabId: null,
   manualReportKey: "",
   linkCheckRunning: false,
   linkCheckPaused: false,
@@ -95,6 +97,8 @@ const state = {
   skippedRuleIds: new Set(),
   skippedFingerprints: new Set(),
   lastReviewTabId: null,
+  currentWordScan: null,
+  wordScanReturnTabId: null,
   lastReviewPageKey: "",
   workspaceTabActive: false,
   batch: initialBatchState(),
@@ -269,13 +273,13 @@ function cacheElements() {
     "active-page-label", "return-review-button", "feedback-header-button", "feedback-header-count", "profile-badge", "colour-control-row", "colour-control", "scope-note", "scan-button", "scan-permission-button", "cache-note",
     "preview-lifecycle-banner", "preview-lifecycle-title", "preview-lifecycle-message", "preview-lifecycle-version", "preview-removal-instructions", "preview-download-link", "preview-continue-button", "preview-check-again-button",
     "scan-settings", "cancel-settings-button", "stale-report-banner", "stale-report-title", "stale-report-message", "stale-rescan-button",
-    "cms-lite-settings", "cms-whole-scan", "standard-scope-settings", "choose-section-button", "clear-section-button", "section-scope-label",
-    "current-loading", "current-error", "current-error-message", "current-results", "export-page-button",
+    "cms-lite-settings", "cms-whole-scan", "standard-scope-settings", "section-scan-control", "choose-section-button", "clear-section-button", "section-scope-label",
+    "current-loading", "current-loading-message", "cancel-word-scan", "current-error", "current-error-message", "word-error-page-details", "current-results", "export-page-button",
     "counts", "rescan-button", "status-filter", "severity-filter", "category-filter", "sort-order", "important-filter", "showing-count",
     "filter-panel", "filter-count", "active-filters", "clear-filters", "open-filter-button", "filter-close",
     "list-controls", "list-review-panel", "guided-review-panel", "page-details-panel", "findings", "manual-checks",
-    "findings-tab-count", "review-issues-button", "review-skip-summary", "review-skip-message", "restore-skipped-rules", "finding-coverage", "view-reviewed-button", "reviewed-count", "link-check-shortcut", "review-back-button",
-    "guided-progress", "guided-finding", "guided-previous", "guided-next", "workspace-review-note", "page-details", "manual-review",
+    "findings-review-tab", "findings-tab-count", "review-issues-button", "review-skip-summary", "review-skip-message", "restore-skipped-rules", "finding-coverage", "view-reviewed-button", "reviewed-count", "link-check-shortcut", "review-back-button",
+    "word-review-notice", "copy-word-details", "word-troubleshooting", "guided-progress", "guided-finding", "guided-previous", "guided-next", "workspace-review-note", "page-details", "manual-review",
     "previous-issue-type", "next-issue-type", "current-issue-type",
     "current-export-preset", "current-export-preset-description", "current-export-custom", "current-export-reviewed", "current-export-status", "current-export-confirmation",
     "current-custom-summary", "current-custom-issues", "current-custom-findings", "current-custom-page-details", "current-custom-links", "current-custom-metadata",
@@ -833,16 +837,66 @@ async function requestPagePermission(url) {
 function isWordOnlineTab(url) {
   try {
     const parsed = new URL(url);
-
-    return (
-      parsed.hostname === "bcgov-my.sharepoint.com" &&
-      parsed.pathname.startsWith("/:w:/")
-    );
-  } catch (_) {
-    return false;
-  }
+    const host = parsed.hostname.toLowerCase();
+    if (/^(?:[a-z0-9-]+-)?word-(?:edit|view)\.officeapps\.live\.com$/.test(host)) return true;
+    if (["word.cloud.microsoft", "word.office.com"].includes(host)) return true;
+    if (/(?:^|\.)sharepoint\.com$/.test(host)) {
+      const file = parsed.searchParams.get("file") || "";
+      if (file && !/\.docx?$/i.test(file)) return false;
+      return /^\/:w:\//i.test(parsed.pathname) || /\/(?:Doc|WopiFrame)\.aspx$/i.test(parsed.pathname) || /\.docx?$/i.test(parsed.pathname);
+    }
+    return host === "onedrive.live.com" && (/\/(?:edit|view)\.aspx$/i.test(parsed.pathname) || parsed.searchParams.has("resid"));
+  } catch (_) { return false; }
 }
 
+async function requestWordPagePermission(url) {
+  const origins = [originPattern(url), "https://*.officeapps.live.com/*"];
+  if (await chrome.permissions.contains({ origins })) return true;
+  return chrome.permissions.request({ origins });
+}
+
+async function wordEditorFrame(tabId, preferredFrameId = null, waitMs = 0) {
+  const deadline = Date.now() + waitMs;
+  do {
+    const frames = await chrome.scripting.executeScript({
+      target: { tabId, allFrames: true },
+      func: () => {
+        if (!/^(?:[a-z0-9-]+-)?word-(?:edit|view)\.officeapps\.live\.com$/i.test(location.hostname)) return null;
+        return { paragraphs: document.querySelectorAll(".ParagraphTextContent,p.Paragraph[paraid][paraeid],.ParagraphTrackItem,[role='document'] p,[role='document'] h1,[role='document'] h2,[role='document'] h3,[role='document'] h4,[role='document'] h5,[role='document'] h6").length };
+      }
+    });
+    const candidates = frames.filter(frame => frame.result?.paragraphs > 0);
+    const preferred = candidates.find(frame => frame.frameId === preferredFrameId);
+    if (preferred) return preferred;
+    if (candidates.length > 1) throw new Error("More than one Word document was found. Open the document in its own tab and try again.");
+    if (candidates.length) return candidates[0];
+    if (Date.now() >= deadline) break;
+    await new Promise(resolve => setTimeout(resolve, 300));
+  } while (Date.now() <= deadline);
+  throw new Error("Word is still loading or its text is unavailable. Wait until you can read the document, then select Check page again.");
+}
+
+async function runWordAction(tab, action, payload = {}) {
+  const report = state.activeReport;
+  const preferred = report?.settings?.wordOnline?.frameId;
+  const frame = await wordEditorFrame(tab.id, preferred);
+  const target = { tabId: tab.id, frameIds: [frame.frameId] };
+  await chrome.scripting.executeScript({ target, files: ["word-online-adapter.js"] });
+  const results = await chrome.scripting.executeScript({
+    target, args: [action, payload],
+    func: (name, data) => {
+      const adapter = globalThis.BCWordOnlineAdapter;
+      if (!adapter) return { status: "stale" };
+      if (name === "locate") return adapter.locateCollected(data.selectors, data.finding);
+      if (name === "overlay") return adapter.showOverlay(data.mode, data.items);
+      if (name === "sections") return adapter.listSections();
+      if (name === "state") return adapter.getState();
+      if (name === "diagnostics") return adapter.diagnostics();
+      return { status: "stale" };
+    }
+  });
+  return results[0]?.result;
+}
 
 function showToast(message) {
   const reviewToast = elements["review-toast"];
@@ -1031,6 +1085,7 @@ function isCmsLiteEditorUrl(url) {
 function defaultSettings(url) {
   const hostname = hostnameFor(url);
   const profile = detectProfile(url);
+  if (isWordOnlineTab(url)) return { scope: "content", profile, canControlColour: false, useExclusions: false };
   const saved = state.domainSettings[hostname] || {};
   return {
     scope: profile === "cms-lite" ? "content" : (saved.scope || "whole"),
@@ -1044,17 +1099,18 @@ function selectedSettings() {
   const activeUrl = (state.activeTab && state.activeTab.url) || "";
   const profile = detectProfile(activeUrl);
   const cmsEditor = profile === "cms-lite" && isCmsLiteEditorUrl(activeUrl);
-  const scope = profile === "cms-lite"
+  const wordEditor = isWordOnlineTab(activeUrl);
+  const scope = wordEditor ? "content" : profile === "cms-lite"
     ? (cmsEditor ? "content" : (elements["cms-whole-scan"].checked ? "whole" : "content"))
     : ((document.querySelector("input[name='scope']:checked") || {}).value || "content");
   return {
     scope,
     profile,
-    canControlColour: profile === "cms-lite" ? false : elements["colour-control"].checked,
-    sectionSelector: scope === "content" && state.selectedSection ? state.selectedSection.selector : "",
+    canControlColour: wordEditor || profile === "cms-lite" ? false : elements["colour-control"].checked,
+    sectionSelector: !wordEditor && scope === "content" && state.selectedSection ? state.selectedSection.selector : "",
     optionalChecks: { ...state.optionalChecks },
-    useExclusions: !cmsEditor && elements["exclude-areas"].checked,
-    exclusions: !cmsEditor && elements["exclude-areas"].checked && globalThis.BCReviewExclusions ? globalThis.BCReviewExclusions.normalizeRules(state.exclusions) : []
+    useExclusions: !wordEditor && !cmsEditor && elements["exclude-areas"].checked,
+    exclusions: !wordEditor && !cmsEditor && elements["exclude-areas"].checked && globalThis.BCReviewExclusions ? globalThis.BCReviewExclusions.normalizeRules(state.exclusions) : []
   };
 }
 
@@ -1082,17 +1138,22 @@ function updateSettingsExplanation() {
   const settings = selectedSettings();
   const isCmsLite = settings.profile === "cms-lite";
   const cmsEditor = isCmsLite && isCmsLiteEditorUrl((state.activeTab && state.activeTab.url) || "");
-  elements["profile-badge"].textContent = cmsEditor ? "CMS Lite editor" : isCmsLite ? "CMS Lite page" : "Standard website";
+  const wordEditor = isWordOnlineTab(state.activeTab?.url || "");
+  elements["profile-badge"].textContent = wordEditor ? "Word in browser" : cmsEditor ? "CMS Lite editor" : isCmsLite ? "CMS Lite page" : "Standard website";
   elements["cms-lite-settings"].hidden = !isCmsLite;
-  elements["standard-scope-settings"].hidden = isCmsLite;
+  elements["standard-scope-settings"].hidden = isCmsLite || wordEditor;
   elements["cms-whole-scan"].disabled = cmsEditor;
   elements["cms-more-scan-options"].hidden = cmsEditor;
   elements[isCmsLite ? "cms-exclusion-slot" : "standard-exclusion-slot"].append(elements["exclusion-scan-control"]);
-  elements["exclusion-scan-control"].hidden = cmsEditor;
-  elements["menu-exclusions"].hidden = cmsEditor;
-  elements["colour-control-row"].hidden = settings.scope === "whole" || isCmsLite;
-  elements["scope-note"].hidden = !isCmsLite && settings.scope === "content";
-  if (cmsEditor) {
+  elements["exclusion-scan-control"].hidden = cmsEditor || wordEditor;
+  elements["menu-exclusions"].hidden = cmsEditor || wordEditor;
+  elements["colour-control-row"].hidden = wordEditor || settings.scope === "whole" || isCmsLite;
+  elements["section-scan-control"].hidden = wordEditor;
+  if (wordEditor) state.selectedSection = null;
+  elements["scope-note"].hidden = wordEditor || (!isCmsLite && settings.scope === "content");
+  if (wordEditor) {
+    elements["scope-note"].textContent = "";
+  } else if (cmsEditor) {
     elements["scope-note"].textContent = "Check the QA or live page for page structure, metadata and colour contrast.";
   } else if (settings.scope === "whole") {
     elements["scope-note"].textContent = "Includes colour contrast checks.";
@@ -1105,7 +1166,7 @@ function updateSettingsExplanation() {
     ? `${state.selectedSection.level} — ${state.selectedSection.text}`
     : isCmsLite ? "All editable content" : "All page content";
   elements["clear-section-button"].hidden = settings.scope === "whole" || !state.selectedSection;
-  elements["choose-section-button"].disabled = settings.scope === "whole";
+  elements["choose-section-button"].disabled = wordEditor || settings.scope === "whole";
 }
 
 function settingsMatchReport() {
@@ -1234,6 +1295,21 @@ function omittedFindingCountForExport(report, includeReviewed) {
 }
 
 function findingCoverageText(report) {
+  if (report.settings?.wordOnline) {
+    const limited = truncatedFindingRules(report).length ? "Some issue types reached the finding limit. " : "";
+    const words = Number(report.stats?.words) || 0;
+    const info = report.settings?.wordOnline || {};
+    const estimated = info.counting?.approximate ? "about " : "";
+    if (info.capture?.conflict) return limited + `Only the current view was checked (${estimated}${words} words). Treat this review as incomplete.${info.capture?.fallbackParagraphs?.omittedGroups ? " Some paragraphs were omitted." : ""}`;
+    if (info.counting?.possibleDuplicateGroups) return limited + "Some captured paragraphs may be repeated. Treat this review as incomplete.";
+    if (report.settings?.sectionSelector) return limited + "";
+    const expected = info.wordCountInWord;
+    if (Number.isFinite(expected) && Math.abs(words - expected) > Math.max(20, expected * .03)) return limited + `The checker read ${estimated}${words} words; Word shows ${expected}. Treat this review as incomplete.`;
+    if (info.capture?.mode !== "scroll-pass") return limited + `Only the current view was checked (${estimated}${words} words). Other parts of the document may be missing. Treat this review as incomplete.`;
+    if (info.capture?.structureUnverified) return limited + "Some paragraphs were checked as separate blocks. Review their grouping before relying on these findings.";
+    return limited + "";
+
+  }
   const truncated = truncatedFindingRules(report);
   if (!truncated.length) return report.settings && report.settings.emptyReviewScope
     ? "No content remains in the selected review area."
@@ -1279,16 +1355,19 @@ async function saveNavigation() {
 
 function updateReturnButton() {
   if (!elements["return-review-button"]) return;
-  const available = Boolean(state.lastReviewTabId && (workspaceSurface || state.workspaceTabActive || !state.activeTab || state.activeTab.id !== state.lastReviewTabId));
+  const scanSource = state.currentWordScan?.tab?.id || state.wordScanReturnTabId;
+  const available = Boolean(scanSource || state.lastReviewTabId && (workspaceSurface || state.workspaceTabActive || !state.activeTab || state.activeTab.id !== state.lastReviewTabId));
   elements["return-review-button"].hidden = !available;
-  elements["return-review-button"].textContent = workspaceSurface ? "Original page" : "Return";
+  elements["return-review-button"].textContent = scanSource ? "Return to Word" : workspaceSurface ? "Original page" : "Return";
 }
 
 async function returnToReview() {
-  if (!state.lastReviewTabId) return;
+  const tabId = state.currentWordScan?.tab?.id || state.wordScanReturnTabId || state.lastReviewTabId;
+  if (!tabId) return;
   try {
-    await chrome.tabs.update(state.lastReviewTabId, { active: true });
+    await chrome.tabs.update(tabId, { active: true });
   } catch (_) {
+    state.wordScanReturnTabId = null;
     state.lastReviewTabId = null;
     state.lastReviewPageKey = "";
     await saveNavigation().catch(() => { });
@@ -1301,19 +1380,35 @@ function showCurrentState(name, message) {
   elements["current-error"].hidden = name !== "error";
   elements["current-results"].hidden = name !== "results";
   if (message) elements["current-error-message"].textContent = message;
+  const wordError = name === "error" && isWordOnlineTab(state.activeTab?.url || "");
+  if (elements["word-error-page-details"]) elements["word-error-page-details"].hidden = !wordError;
+}
+
+function openWordErrorPageDetails() {
+  if (!isWordOnlineTab(state.activeTab?.url || "")) return;
+  elements["current-results"].hidden = false;
+  elements["findings-review-tab"].disabled = !state.activeReport;
+  state.reviewView = "details";
+  state.pageDetailSection = "overview";
+  renderReviewView();
+  elements["page-details-panel"].focus?.();
 }
 
 async function cachedPageChanged(tab, report) {
   if (!tab || !tab.id || !report || !report.page || !report.page.instanceId) return false;
   if (canonicalUrl(tab.url || "") !== canonicalUrl(report.page.url || "")) return true;
   try {
+    if (report.settings?.wordOnline) {
+      const current = await runWordAction(tab, "state");
+      return !current || current.instanceId !== report.page.instanceId || current.signature !== report.page.wordSignature;
+    }
     const results = await chrome.scripting.executeScript({
       target: { tabId: tab.id },
       func: () => String(performance.timeOrigin || "")
     });
     return Boolean(results[0] && results[0].result && results[0].result !== report.page.instanceId);
   } catch (_) {
-    return false;
+    return Boolean(report.settings?.wordOnline);
   }
 }
 
@@ -1353,7 +1448,7 @@ function hideScanSettings() {
 async function showRescanSettings() {
   if (state.activeReport && state.activeReport.settings) {
     applySettings(state.activeReport.settings);
-    if (state.activeReport.settings.sectionSelector) {
+    if (state.activeReport.settings.sectionSelector && !state.activeReport.settings.wordOnline && !isWordOnlineTab(state.activeTab?.url || "")) {
       state.selectedSection = {
         selector: state.activeReport.settings.sectionSelector,
         text: state.activeReport.settings.sectionLabel || "Previously selected section",
@@ -1382,7 +1477,10 @@ async function showRescanSettings() {
 }
 
 async function syncActiveTab() {
+  if (state.currentWordScan) { updateReturnButton();return; }
   const browserTab = await currentTab();
+  if (state.currentWordScan) { updateReturnButton();return; }
+  state.wordScanReturnTabId = null;
   const workspaceTabInPanel = !workspaceSurface && isExtensionWorkspaceTab(browserTab);
   state.workspaceTabActive = workspaceTabInPanel;
   if (workspaceSurface || workspaceTabInPanel) {
@@ -2316,6 +2414,13 @@ function editorSourceKey(item) {
 
 function appendUniqueFinding(report, finding) {
   if (!finding) return;
+  if (report.settings?.wordOnline && String(finding.selector || "").startsWith("bc-word:")) {
+    const source = [...(report.assets || []), ...(report.pageDetails?.links || [])]
+      .find(item => item.selector === finding.selector && item.wordStableSelector);
+    if (source) finding.fingerprint = globalThis.BCWebStyleGuideChecker.helpers.findingFingerprint(
+      report.page.url, { ...finding, selector: source.wordStableSelector }
+    );
+  }
 
   const findingEditorKey = editorSourceKey(finding);
 
@@ -3301,56 +3406,65 @@ async function enrichAssetChecks(report) {
 }
 
 async function scanWordOnlineTab(tabId, options) {
-  const frames = await chrome.scripting.executeScript({
-    target: { tabId, allFrames: true },
-    func: () => location.hostname
-  });
-
-  const editorFrame = frames.find(
-    frame => frame.result === "cac-word-edit.officeapps.live.com"
-  );
-
-  if (!editorFrame) {
-    throw new Error(
-      "Word editor not found. Wait for the document to load and try again."
-    );
+  const tab = await chrome.tabs.get(tabId);
+  const editorFrame = await wordEditorFrame(tabId, null, 10000);
+  const target = { tabId, frameIds: [editorFrame.frameId] };
+  await chrome.scripting.executeScript({ target, files: ["review-exclusions.js", "checker-core.js", "word-online-adapter.js"] });
+  const ui = typeof elements !== "undefined" && elements["current-loading-message"] && elements["cancel-word-scan"] && !elements["current-loading"]?.hidden ? elements : null;
+  let progressTimer = null, polling = false, closed = false;
+  const cancel = async () => {
+    if (!ui || closed) return;
+    ui["cancel-word-scan"].disabled = true;
+    ui["current-loading-message"].textContent = "Cancelling the Word scan and returning to your starting position…";
+    try {
+      await chrome.scripting.executeScript({ target, func: () => globalThis.BCWordOnlineAdapter?.cancelScan() });
+    } catch (_) {
+      if (!closed) { ui["cancel-word-scan"].disabled = false; ui["current-loading-message"].textContent = "Could not cancel the scan. Wait for it to finish, or close the Word tab."; }
+    }
+  };
+  if (ui) {
+    ui["cancel-word-scan"].hidden = false;
+    ui["cancel-word-scan"].disabled = false;
+    ui["cancel-word-scan"].addEventListener("click", cancel);
+    if (typeof setInterval === "function") progressTimer = setInterval(async () => {
+      if (polling || closed || ui["cancel-word-scan"].disabled) return;
+      polling = true;
+      try {
+        const updates = await chrome.scripting.executeScript({ target, func: () => globalThis.BCWordOnlineAdapter?.getScanProgress() });
+        const progress = updates[0]?.result;
+        if (!closed && progress?.running && !ui["cancel-word-scan"].disabled) ui["current-loading-message"].textContent = progress.phase === "reading"
+          ? `Reading Word: ${progress.percent}%. Scanning pauses while Word is hidden. Do not use the document while the file is scanning.`
+          : progress.phase === "retrying" ? "Could not read this Word view consistently. Retrying this view once… Scanning pauses while Word is hidden. Do not use the document while the file is scanning."
+          : progress.phase === "paused" ? "Scan paused while Word is hidden. Return to Word to continue, or cancel the scan."
+          : "Waiting for Word's text. You can cancel the scan.";
+      } catch (_) { /* The scan call reports editor/frame failures. */ }
+      finally { polling = false; }
+    }, 600);
   }
-
-  await chrome.scripting.executeScript({
-    target: {
-      tabId,
-      frameIds: [editorFrame.frameId]
-    },
-    files: [
-      "review-exclusions.js",
-      "checker-core.js",
-      "word-online-adapter.js"
-    ]
-  });
-
-  const results = await chrome.scripting.executeScript({
-    target: {
-      tabId,
-      frameIds: [editorFrame.frameId]
-    },
-    func: settings => {
-      return globalThis.BCWordOnlineAdapter.scanWordContent(settings);
-    },
-    args: [options]
-  });
-
-  const report = results[0]?.result;
-
-  if (!report || report.error) {
-    throw new Error(
-      report?.error || "The Word document could not be scanned."
-    );
+  try {
+    const results = await chrome.scripting.executeScript({
+      target,
+      func: async settings => {
+        const adapter = globalThis.BCWordOnlineAdapter;
+        return adapter.scanWordDocument(settings);
+      },
+      args: [{ ...options, pageUrlOverride: tab.url, wordTitle: tab.title || "Word document" }]
+    });
+    const report = results[0]?.result;
+    if (report?.cancelled) {
+      const error = new Error(report.error || "Word scan cancelled.");
+      error.wordScanCancelled = true;
+      throw error;
+    }
+    if (!report || report.error) throw new Error(report?.error || "The Word document could not be scanned.");
+    report.settings.wordOnline.frameId = editorFrame.frameId;
+    return report;
+  } finally {
+    closed = true;
+    if (progressTimer !== null) clearInterval(progressTimer);
+    if (ui) { ui["cancel-word-scan"].hidden = true; ui["cancel-word-scan"].disabled = false; ui["cancel-word-scan"].removeEventListener("click", cancel); }
   }
-
-  return report;
 }
-
-
 
 async function scanTab(tabId, options) {
   const tab = await chrome.tabs.get(tabId);
@@ -3789,10 +3903,10 @@ async function checkHttpLinks(options = {}) {
   if (!report || !report.pageDetails || state.linkCheckRunning) return null;
   const links = remoteLinksForReport(report);
   if (!links.length) {
-    report.linkCheck = { state: "complete", startedAt: new Date().toISOString(), checkedAt: new Date().toISOString(), results: [], ...summarizeLinkCheck(0, []) };
+    report.linkCheck = { state: report.settings?.wordOnline ? "unavailable" : "complete", startedAt: new Date().toISOString(), checkedAt: new Date().toISOString(), results: [], ...summarizeLinkCheck(0, []) };
     await storeReport(report).catch(() => {});
     if (state.activeReport === report) renderCurrentReport();
-    if (!options.quiet) showToast("No web links need a network check on this page.");
+    if (!options.quiet) showToast(report.settings?.wordOnline ? "No link addresses were available to check. Open the links in Word to check them." : "No web links need a network check on this page.");
     return report.linkCheck;
   }
   const origins = Array.from(new Set(links
@@ -4020,39 +4134,37 @@ function restoreReviewScroll(pageKey) {
 
 async function scanCurrentPage(suppliedOptions) {
   if (!await ensurePreviewCanRun()) return;
+  if (state.currentWordScan) { showToast("A Word scan is already running. Return to Word to continue, or cancel it.");return; }
+  let wordScanTab = null, scanCancelled = false;
   const options = { preserveReview: suppliedOptions?.preserveReview === true, includeExcludedAreas: suppliedOptions?.includeExcludedAreas === true };
   const preserved = options.preserveReview ? captureReviewContext() : null;
   showCurrentState("loading");
+  elements["current-loading-message"].textContent = "Checking against the B.C. Web Style Guide.";
   elements["scan-settings"].hidden = true;
   elements["cache-note"].textContent = "";
   try {
-    state.activeTab = await currentReviewTab();
-    if (!state.activeTab || !state.activeTab.id) throw new Error("No active browser tab was found.");
-    if (!isScannableUrl(state.activeTab.url)) throw new Error(unsupportedScanUrlMessage(state.activeTab.url));
+    const sourceTab = await currentReviewTab();
+    if (state.currentWordScan) { showToast("A Word scan is already running.");return; }
+    state.activeTab = sourceTab;
+    if (sourceTab?.id && isWordOnlineTab(sourceTab.url)) { wordScanTab = sourceTab;state.currentWordScan = { tab: sourceTab };updateReturnButton(); }
+    if (!sourceTab || !sourceTab.id) throw new Error("No active browser tab was found.");
+    if (!isScannableUrl(sourceTab.url)) throw new Error(unsupportedScanUrlMessage(sourceTab.url));
+    if (isWordOnlineTab(sourceTab.url)) elements["current-loading-message"].textContent = "Reading Word from start to end. Scanning pauses while Word is hidden. Do not use the document while the file is scanning.";
     
-    // Word for the web uses a separate editor iframe
-    if (isWordOnlineTab(state.activeTab.url)) {
-      const wordEditorGranted = await requestPagePermission(
-        "https://cac-word-edit.officeapps.live.com/"
-      );
-
-      if (!wordEditorGranted) {
-        throw new Error(
-          "Access to the Word editor was not granted."
-        );
-      }
+    if (isWordOnlineTab(sourceTab.url) && !await requestWordPagePermission(sourceTab.url)) {
+      throw new Error("Access to the Word editor was not granted.");
     }
 
-    const granted = await requestPagePermission(state.activeTab.url);
+    const granted = await requestPagePermission(sourceTab.url);
     if (!granted) throw new Error("Access to this site was not granted. The checker needs permission to inspect the page.");
     const settings = selectedSettings();
     await clearPageOverlays();
     await saveDomainSettings();
-    const previous = state.reports[reportKey(state.activeTab.url)] || null;
+    const previous = state.reports[reportKey(sourceTab.url)] || null;
     const reviewStateCandidates = previous ? [...(previous.excludedReviewState || []), ...(previous.issues || [])
       .filter(finding => state.notes[finding.fingerprint] || state.decisions[finding.fingerprint])
       .map(finding => ({ fingerprint: finding.fingerprint, selector: finding.selector, savedAt: previous.scannedAt }))] : [];
-    const report = await scanTab(state.activeTab.id, {
+    const report = await scanTab(sourceTab.id, {
       ...settings,
       exclusions: options.includeExcludedAreas ? [] : settings.exclusions,
       reviewStateCandidates,
@@ -4063,7 +4175,7 @@ async function scanCurrentPage(suppliedOptions) {
       report.settings.includedExclusionRevision = BCReviewExclusions.revision(state.exclusions, report.page.url);
     }
     state.activeReport = report;
-    state.lastReviewTabId = state.activeTab.id;
+    state.lastReviewTabId = sourceTab.id;
     state.lastReviewPageKey = reportKey(report.page.url, report.settings && report.settings.sectionSelector);
     state.activePageKey = state.lastReviewPageKey;
     await saveNavigation().catch(() => { });
@@ -4099,7 +4211,19 @@ async function scanCurrentPage(suppliedOptions) {
     });
   } catch (error) {
     elements["scan-settings"].hidden = false;
+    if (error.wordScanCancelled) {
+      scanCancelled = true;
+      showCurrentState(state.activeReport ? "results" : "ready");
+      showToast(state.activeReport ? "Word scan cancelled. The previous review is still shown." : "Word scan cancelled.");
+      return;
+    }
     showCurrentState("error", readableScanError(error));
+  } finally {
+    if (wordScanTab) {
+      state.currentWordScan = null;
+      state.wordScanReturnTabId = scanCancelled && state.activeReport ? state.lastReviewTabId : wordScanTab.id;
+      updateReturnButton();
+    }
   }
 }
 
@@ -4107,6 +4231,14 @@ function renderCurrentReport() {
   if (typeof renderExclusionSettings === "function") renderExclusionSettings();
   const report = state.activeReport;
   if (!report) return;
+  const wordNotice = elements["word-review-notice"];
+  if (wordNotice) {
+    const notice = report.settings?.wordOnline ? findingCoverageText(report) : "";
+    wordNotice.hidden = !notice;
+    wordNotice.textContent = notice;
+  }
+  elements["findings-review-tab"].disabled = false;
+  elements["word-troubleshooting"].hidden = !report.settings?.wordOnline;
   const counts = reportCounts(report);
   const openTotal = counts.fix + counts.check + counts.review;
   const selectedSeverity = elements["severity-filter"].value || "all";
@@ -4125,10 +4257,10 @@ function renderCurrentReport() {
 
   const manualKey = `${canonicalUrl(report.page.url)}|${report.scannedAt}`;
   if (state.manualReportKey !== manualKey) {
-    elements["manual-checks"].innerHTML = report.manualChecks.map(check => `
+    elements["manual-checks"].innerHTML = report.manualChecks.filter(check => !report.settings?.wordOnline || !/^word-(?:grouping-\d+|counted-duplicates)$/.test(check.id || "")).map(check => `
       <div class="manual-item">
         <input type="checkbox" id="${check.id}">
-        <div><label for="${check.id}">${escapeHtml(check.title)}</label><p>${escapeHtml(check.question)} <a href="${escapeHtml(check.sourceUrl)}" target="_blank" rel="noreferrer">View guidance</a></p></div>
+        <div><label for="${check.id}">${escapeHtml(check.title)}</label><p>${escapeHtml(check.question)}${check.sourceUrl ? ` <a href="${escapeHtml(check.sourceUrl)}" target="_blank" rel="noreferrer">View guidance</a>` : ""}</p></div>
       </div>`).join("");
     state.manualReportKey = manualKey;
   }
@@ -4777,7 +4909,8 @@ function renderGuidedReview(locate) {
       true,
       false,
       finding.editorSource || null,
-      Number(finding.editorRegion) || null
+      Number(finding.editorRegion) || null,
+      finding
     );
   }
 }
@@ -4879,9 +5012,13 @@ function headingSummaryText(authoredHeadings, generatedHeadings = []) {
 function renderPageDetails(section = "overview") {
   const report = state.activeReport;
   const details = report && report.pageDetails;
+  if (report?.settings?.wordOnline && section === "metadata") section = "overview";
   elements["manual-review"].hidden = section !== "overview";
-  elements["page-scan-coverage"].hidden = section !== "overview";
+  elements["page-scan-coverage"].hidden = section !== "overview" || Boolean(report?.settings?.wordOnline);
+  elements["word-troubleshooting"].hidden = section !== "overview" || !(report?.settings?.wordOnline || !report && isWordOnlineTab(state.activeTab?.url || ""));
   if (!details) {
+    elements["manual-review"].hidden = true;
+    elements["page-scan-coverage"].hidden = true;
     elements["page-details"].innerHTML = `<div class="empty-state"><strong>Page details are not available in this saved review.</strong><br>Check the page again to add them.</div>`;
     return;
   }
@@ -4895,11 +5032,13 @@ function renderPageDetails(section = "overview") {
   const generatedHeadings = report.settings.profile === "cms-lite" ? details.headings.filter(heading => heading.component) : [];
 
   const open = report.issues.filter(finding => effectiveStatus(finding) === "open");
-  const headingRows = headings => headings.length ? headings.map(heading => `<li class="heading-outline-row heading-level-${heading.level}${heading.component ? " cms-generated-heading" : ""}"><button class="detail-jump" type="button" data-selector="${escapeHtml(heading.selector)}" ${editorDataAttributes(heading)}><span class="detail-level level-h${heading.level}">H${heading.level}</span><span class="heading-outline-text">${escapeHtml(heading.text)}</span>${(heading.flags || []).map(flag => `<span class="detail-flag">${escapeHtml(flag)}</span>`).join("")}</button></li>`).join("") : `<li class="detail-empty-row">No headings were found in the content reviewed.</li>`;
+  const headingRows = headings => headings.length ? headings.map(heading => `<li class="heading-outline-row heading-level-${heading.level}${heading.component ? " cms-generated-heading" : ""}"><button class="detail-jump" type="button" data-selector="${escapeHtml(heading.selector)}" ${editorDataAttributes(heading)}><span class="detail-level level-h${heading.level}">H${heading.level}</span><span class="heading-outline-text">${escapeHtml(heading.text)}</span>${(heading.flags || []).map(flag => `<span class="detail-flag">${escapeHtml(report.settings?.wordOnline && /^(?:Could not read |Skipped )/.test(flag) ? "Check heading levels" : flag)}</span>`).join("")}</button></li>`).join("") : `<li class="detail-empty-row">No headings were found in the content reviewed.</li>`;
   const linkCheck = report.linkCheck || null;
   const resultCategoryCounts = linkResultCategoryCounts(linkCheck && linkCheck.results);
   const linkCheckText = linkCheck
-    ? linkCheck.state === "permission-denied"
+    ? report.settings?.wordOnline && linkCheck.state === "unavailable"
+      ? "No link addresses were available to check. Open the links in Word to check them."
+      : linkCheck.state === "permission-denied"
       ? `Website access declined · 0 of ${linkCheck.totalFound || 0} checked`
       : `${linkCheck.completed || 0} of ${linkCheck.totalFound || 0} checked${linkCheck.state === "paused" ? " · Paused" : linkCheck.state === "running" ? " · Checking" : linkCheck.state === "stopped" ? " · Stopped" : ""}`
     : "Not checked yet";
@@ -4949,7 +5088,7 @@ function renderPageDetails(section = "overview") {
         <button class="detail-card" type="button" data-detail-section="headings">${detailCardIcon("headings")}<span><strong>Headings</strong><span>${escapeHtml(headingSummaryText(authoredHeadings, generatedHeadings))}</span></span><span class="detail-card-count">${authoredHeadings.length}</span></button>
         <button class="detail-card" type="button" data-detail-section="images">${detailCardIcon("images")}<span><strong>Images and alt text</strong><span>${details.counts.imagesMissingAlt} missing alt · ${details.counts.imagesEmptyAlt} empty alt</span></span><span class="detail-card-count">${details.counts.images}</span></button>
         <button class="detail-card" type="button" data-detail-section="links">${detailCardIcon("links")}<span><strong>Links and assets</strong><span>${brokenSummary}</span></span><span class="detail-card-count">${details.counts.links}</span></button>
-        <button class="detail-card" type="button" data-detail-section="metadata">${detailCardIcon("metadata")}<span><strong>Metadata and SEO</strong><span>${metadataUnavailable ? "Not checked in editor mode" : metadata.description ? "Description published" : "Meta description missing"}</span></span><span class="detail-card-count">›</span></button>
+        ${report.settings?.wordOnline ? "" : `<button class="detail-card" type="button" data-detail-section="metadata">${detailCardIcon("metadata")}<span><strong>Metadata and SEO</strong><span>${metadataUnavailable ? "Not checked in editor mode" : metadata.description ? "Description published" : "Meta description missing"}</span></span><span class="detail-card-count">›</span></button>`}
         <button class="detail-card" type="button" data-detail-section="statistics">${detailCardIcon("statistics")}<span><strong>Content statistics</strong><span>${report.stats.words.toLocaleString()} words · ${grade}</span></span><span class="detail-card-count">›</span></button>
         <button class="detail-card" type="button" data-detail-section="overlays">${detailCardIcon("overlays")}<span><strong>Page overlays</strong><span>Label headings, alt text or link destinations on the page</span></span><span class="detail-card-count">›</span></button>
       </div>`;
@@ -4962,7 +5101,7 @@ function renderPageDetails(section = "overview") {
   }
 
   if (section === "images") {
-    elements["page-details"].innerHTML = `${back}<h2>Images and alt text</h2><button class="button secondary" type="button" data-overlay="alts">Show alt text on page</button><ul class="detail-list">${details.images.length ? details.images.map(image => `<li><button class="detail-jump" type="button" data-selector="${escapeHtml(image.selector)}" ${editorDataAttributes(image)}><strong>${image.altState === "missing" ? "Missing alt attribute" : image.altState === "empty" ? "Empty alt (decorative)" : `Alt: ${escapeHtml(image.alt)}`}</strong><br><span class="component-note">${escapeHtml(image.src)}</span></button></li>`).join("") : `<li class="detail-empty-row">No visible images found.</li>`}</ul>`;
+    elements["page-details"].innerHTML = `${back}<h2>Images and alt text</h2><button class="button secondary" type="button" data-overlay="alts">Show alt text on page</button><ul class="detail-list">${details.images.length ? details.images.map(image => `<li><button class="detail-jump" type="button" data-selector="${escapeHtml(image.selector)}" ${editorDataAttributes(image)}><strong>${image.altState === "missing" ? "Missing alt attribute" : image.altState === "empty" ? "Empty alt (decorative)" : `Alt: ${escapeHtml(image.alt)}`}</strong>${report.settings?.wordOnline ? "" : `<br><span class="component-note">${escapeHtml(image.src)}</span>`}</button></li>`).join("") : `<li class="detail-empty-row">No visible images found.</li>`}</ul>`;
     return;
   }
 
@@ -4999,7 +5138,9 @@ function renderPageDetails(section = "overview") {
 
   if (section === "metadata") {
     if (metadataUnavailable) {
-      elements["page-details"].innerHTML = `${back}<h2>Metadata and SEO</h2><div class="empty-state"><strong>Metadata is not available in the CMS Lite editor.</strong><br>Check the QA or live page to review the title, description, language and other metadata.</div>`;
+      elements["page-details"].innerHTML = report.settings?.wordOnline
+        ? `${back}<h2>Metadata and SEO</h2><div class="empty-state">Published-page metadata is not checked in Word. Review the published webpage to check its title, description and other metadata.</div>`
+        : `${back}<h2>Metadata and SEO</h2><div class="empty-state"><strong>Metadata is not available in the CMS Lite editor.</strong><br>Check the QA or live page to review the title, description, language and other metadata.</div>`;
       return;
     }
     elements["page-details"].innerHTML = `${back}<h2>Metadata and SEO</h2><dl class="metadata-list">${metadataDefinition("HTML title", metadata.documentTitle)}${metadataDefinition("Meta description", metadata.description)}${metadataDefinition("Keywords", metadata.keywords)}${metadataDefinition("Canonical URL", metadata.canonical)}${metadataDefinition("Robots", metadata.robots)}${metadataDefinition("Page language", metadata.language)}${metadataDefinition("Structured data", `${metadata.jsonLdCount || 0} JSON-LD block${metadata.jsonLdCount === 1 ? "" : "s"}`)}${(metadata.custom || []).filter(item => !["keywords", "robots"].includes(item.name.toLowerCase())).map(item => metadataDefinition(item.name, item.value)).join("")}</dl>`;
@@ -5008,7 +5149,7 @@ function renderPageDetails(section = "overview") {
 
   if (section === "statistics") {
     const counts = reportCounts(report);
-    elements["page-details"].innerHTML = `${back}<h2>Content statistics</h2><div class="details-overview"><div class="detail-stat"><strong>${report.stats.words.toLocaleString()}</strong><span>words</span></div><div class="detail-stat"><strong>${report.stats.sentences.toLocaleString()}</strong><span>sentence blocks</span></div><div class="detail-stat"><strong>${cmsEditorMode ? "Not combined" : report.stats.readingGrade === null ? "—" : report.stats.readingGrade}</strong><span>estimated reading grade</span></div><div class="detail-stat"><strong>${authoredHeadings.length}</strong><span>authored headings</span></div><div class="detail-stat"><strong>${details.counts.links}</strong><span>links</span></div><div class="detail-stat"><strong>${details.counts.images}</strong><span>images</span></div></div><details class="detail-section"><summary>Open finding totals</summary><div class="finding-breakdown"><div class="breakdown-severity"><div class="fix"><strong>${counts.fix}</strong><span>Fix</span></div><div class="check"><strong>${counts.check}</strong><span>Check</span></div><div class="review"><strong>${counts.review}</strong><span>Review</span></div></div></div></details><details class="detail-section"><summary>Page components</summary><dl class="metadata-list">${metadataDefinition("Lists", details.counts.lists)}${metadataDefinition("Tables", details.counts.tables)}${metadataDefinition("Forms", details.counts.forms)}${metadataDefinition("Accordions", details.counts.accordions)}${metadataDefinition("Asset links", details.counts.assets)}</dl></details>`;
+    elements["page-details"].innerHTML = `${back}<h2>Content statistics</h2><div class="details-overview"><div class="detail-stat"><strong>${report.stats.words.toLocaleString()}</strong><span>${report.settings?.wordOnline ? (report.settings.wordOnline.counting?.approximate ? "estimated words checked" : "words checked") : "words"}</span></div><div class="detail-stat"><strong>${report.stats.sentences.toLocaleString()}</strong><span>sentence blocks</span></div><div class="detail-stat"><strong>${cmsEditorMode ? "Not combined" : report.stats.readingGrade === null ? "—" : report.stats.readingGrade}</strong><span>estimated reading grade</span></div><div class="detail-stat"><strong>${authoredHeadings.length}</strong><span>authored headings</span></div><div class="detail-stat"><strong>${details.counts.links}</strong><span>links</span></div><div class="detail-stat"><strong>${details.counts.images}</strong><span>images</span></div></div><details class="detail-section"><summary>Open finding totals</summary><div class="finding-breakdown"><div class="breakdown-severity"><div class="fix"><strong>${counts.fix}</strong><span>Fix</span></div><div class="check"><strong>${counts.check}</strong><span>Check</span></div><div class="review"><strong>${counts.review}</strong><span>Review</span></div></div></div></details><details class="detail-section"><summary>Page components</summary><dl class="metadata-list">${metadataDefinition("Lists", details.counts.lists)}${metadataDefinition("Tables", details.counts.tables)}${metadataDefinition("Forms", details.counts.forms)}${metadataDefinition("Accordions", details.counts.accordions)}${metadataDefinition("Asset links", details.counts.assets)}</dl></details>`;
     return;
   }
 
@@ -5469,7 +5610,8 @@ async function highlightSelector(
   requireReport,
   activateTab = false,
   editorSource = null,
-  editorRegion = null
+  editorRegion = null,
+  wordFinding = null
 ) {
   try {
     const tab = await currentReviewTab();
@@ -5491,6 +5633,16 @@ async function highlightSelector(
     const selectors = (Array.isArray(selector) ? selector : [selector]).filter(Boolean);
 
     if (!selectors.length) return;
+    if (selectors.some(value => String(value).startsWith("bc-word:"))) {
+      if (state.wordHighlightTabId && state.wordHighlightTabId !== tab.id) {
+        await chrome.scripting.executeScript({ target: { tabId: state.wordHighlightTabId, allFrames: true }, func: () => globalThis.BCWordOnlineAdapter?.clearHighlights() }).catch(() => {});
+      }
+      const result = await runWordAction(tab, "locate", { selectors, finding: wordFinding ? { matchText: wordFinding.matchText || wordFinding.flaggedToken || "", sourceMatchIndex: wordFinding.wordMatchIndex } : null });
+      state.wordHighlightTabId = tab.id;
+      if (result?.status !== "ok") showToast("This Word location changed or expired. Rescan the document to refresh it.");
+      if (activateTab) await chrome.tabs.update(tab.id, { active: true });
+      return;
+    }
 
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
@@ -5542,7 +5694,8 @@ function locateFinding(value, editorRegion = null, editorId = "") {
       true,
       workspaceSurface,
       value.editorSource || (editorId ? { textareaId: editorId } : null),
-      Number(value.editorRegion) || Number(editorRegion) || null
+      Number(value.editorRegion) || Number(editorRegion) || null,
+      value
     );
   }
 
@@ -5556,10 +5709,20 @@ function locateFinding(value, editorRegion = null, editorId = "") {
 }
 
 async function clearFindingHighlight() {
+  const wordTabId = state.wordHighlightTabId;
+  state.wordHighlightTabId = null;
+  if (wordTabId) {
+    await chrome.scripting.executeScript({ target: { tabId: wordTabId, allFrames: true }, func: () => globalThis.BCWordOnlineAdapter?.clearHighlights() }).catch(() => {});
+  }
   try {
     const tab = await currentReviewTab();
 
     if (!tab || !tab.id) return;
+    if (wordTabId === tab.id) return;
+    if (isWordOnlineTab(tab.url)) {
+      await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => globalThis.BCWordOnlineAdapter?.clearHighlights() });
+      return;
+    }
 
     await chrome.scripting.executeScript({
       target: { tabId: tab.id },
@@ -5605,12 +5768,16 @@ async function clearPageOverlays() {
   if (!tabId) return;
   try {
     await chrome.scripting.executeScript({
-      target: { tabId },
-      func: () => { if (typeof globalThis.__bcWsgOverlayCleanup === "function") globalThis.__bcWsgOverlayCleanup(); }
+      target: state.overlayWord ? { tabId, allFrames: true } : { tabId },
+      func: () => {
+        globalThis.BCWordOnlineAdapter?.clearOverlays();
+        if (typeof globalThis.__bcWsgOverlayCleanup === "function") globalThis.__bcWsgOverlayCleanup();
+      }
     });
   } catch (_) { }
   state.overlayMode = "";
   state.overlayTabId = null;
+  state.overlayWord = false;
 }
 
 async function runPageOverlay(mode) {
@@ -5621,6 +5788,16 @@ async function runPageOverlay(mode) {
   if (!tab || !tab.id || canonicalUrl(tab.url) !== canonicalUrl(report.page.url)) { showToast("Open the scanned page to use overlays."); return; }
   if (state.overlayTabId && state.overlayTabId !== tab.id) await clearPageOverlays();
   const items = mode === "headings" ? report.pageDetails.headings : mode === "alts" ? report.pageDetails.images : report.pageDetails.links;
+  if (report.settings?.wordOnline) {
+    try {
+      const result = await runWordAction(tab, "overlay", { mode, items });
+      state.overlayMode = mode;
+      state.overlayTabId = tab.id;
+      state.overlayWord = true;
+      showToast(result?.status === "ok" ? `${result.count} Word labels shown.${result.skipped ? ` ${result.skipped} changed locations were skipped.` : ""}` : result?.status === "empty" ? (mode === "links" ? "The checker could not read any link addresses from Word. Open the links in Word to check them." : "No headings or images were found.") : "These Word locations expired. Rescan the document.");
+    } catch (error) { showToast(readableScanError(error)); }
+    return;
+  }
   await chrome.scripting.executeScript({
     target: { tabId: tab.id },
     files: ["cms-lite-editor.js"]
@@ -5755,6 +5932,7 @@ async function openSectionDialog() {
   try {
     const tab = await currentReviewTab();
     if (!tab || !tab.id || !isScannableUrl(tab.url)) throw new Error("Open a regular webpage first.");
+    if (isWordOnlineTab(tab.url)) return;
     if (!await requestPagePermission(tab.url)) throw new Error("Access to this page was not granted.");
     const profile = detectProfile(tab.url);
     const results = await chrome.scripting.executeScript({
@@ -6895,7 +7073,7 @@ function issueSummaryText(report, includeReviewed) {
     report.page.url,
     `Checked: ${formatDate(report.scannedAt)}`,
     `Automated findings detected: ${findings.reduce((total, finding) => total + findingOccurrences(finding), 0) + omittedFindingCountForExport(report, includeReviewed)} · Issue types: ${new Set([...findings.map(finding => finding.ruleId), ...truncatedFindingRules(report).filter(item => includeReviewed || omittedOpenCount(item)).map(item => item.ruleId)]).size}`,
-    `Finding coverage: ${findingCoverageText(report)}`,
+    findingCoverageText(report) ? `Finding coverage: ${findingCoverageText(report)}` : "",
     `Excluded areas: ${exclusionCoverageText(report)}`,
     "",
     "Automated findings identify items to review. They are not confirmed compliance failures.",
@@ -6924,7 +7102,7 @@ function detailedFindingsText(report, includeReviewed) {
     report.page.url,
     `Checked: ${formatDate(report.scannedAt)}`,
     `Finding rows: ${findings.length} · Occurrences: ${findings.reduce((total, finding) => total + findingOccurrences(finding), 0)}`,
-    `Finding coverage: ${findingCoverageText(report)}`,
+    findingCoverageText(report) ? `Finding coverage: ${findingCoverageText(report)}` : "",
     `Excluded areas: ${exclusionCoverageText(report)}`,
     ""
   ];
@@ -7247,6 +7425,17 @@ function downloadWorkbook(sheets, filename) {
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 1500);
   return true;
+}
+
+async function copyWordDetails() {
+  try {
+    const tab = await currentReviewTab();
+    if (!tab?.id || !isWordOnlineTab(tab.url)) throw new Error("Open the Word document first.");
+    const details = await runWordAction(tab, "diagnostics");
+    const text = "Word browser details\nIncludes short text samples and formatting details. Review before sharing.\n\n" + JSON.stringify(details, null, 2);
+    try { await navigator.clipboard.writeText(text); showToast("Word details copied. Paste them into your feedback."); }
+    catch (_) { downloadTextFile(text, "word-browser-details.txt"); showToast("Word details downloaded as a text file."); }
+  } catch (error) { showToast(readableScanError(error)); }
 }
 
 async function copyCurrentDetailedFindings() {
@@ -8542,6 +8731,8 @@ function bindEvents() {
   elements["export-page-button"].addEventListener("click", () => { elements["more-dialog"].close(); openCurrentExportDialog(); });
   elements["export-close"].addEventListener("click", () => elements["export-dialog"].close());
   elements["copy-detailed-findings"].addEventListener("click", copyCurrentDetailedFindings);
+  elements["copy-word-details"].addEventListener("click", copyWordDetails);
+  elements["word-error-page-details"].addEventListener("click", openWordErrorPageDetails);
   elements["check-links-and-download-current"].addEventListener("click", checkLinksAndDownloadCurrentWorkbook);
   elements["current-export-reviewed"].addEventListener("change", updateCurrentExportDialog);
   elements["current-export-preset"].addEventListener("change", updateCurrentExportDialog);
@@ -8750,8 +8941,9 @@ function bindEvents() {
     scrollTimer = setTimeout(() => persistReviewContext(state.activePageKey).catch(() => { }), 250);
   }, { passive: true });
 
-  if (!workspaceSurface) chrome.tabs.onActivated.addListener(() => { if (!state.batch.running) clearPageOverlays().finally(syncActiveTab); });
+  if (!workspaceSurface) chrome.tabs.onActivated.addListener(() => { if (state.currentWordScan) { updateReturnButton();return; }if (!state.batch.running) clearPageOverlays().finally(syncActiveTab); });
   chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+    if (state.currentWordScan) { updateReturnButton();return; }
     if (!workspaceSurface && state.activeTab && tabId === state.activeTab.id && changeInfo.status === "complete" && !state.batch.running) clearPageOverlays().finally(syncActiveTab);
   });
 }

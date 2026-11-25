@@ -4,6 +4,47 @@ All notable public changes to the B.C. Web Style Guide Checker will be recorded 
 
 ## Unreleased
 
+## 1.3.7 — 2026-11-24 (commented Word paragraph fix)
+
+- Include Word's p.Paragraph elements with paragraph identifiers alongside ParagraphTextContent elements.
+- Capture the commented H2 and hyperlink paragraph structures confirmed in the supplied Word details.
+- Preserve commented document text and heading levels while excluding comment controls from analysis and text ranges.
+- Ignore temporary comment-highlight class changes when checking whether a saved source location is still valid.
+- Add regression cases for commented H2s, ordinary alternate paragraphs, native links, UI exclusion, unchanged source markup and comment highlight-state changes.
+
+## 1.3.6 — 2026-11-24 (Word paragraph capture update)
+
+- Read non-P ParagraphTextContent elements and readable ParagraphTrackItem containers in addition to the existing paragraph elements.
+- Recognize explicit Heading 1–6 values on Word's data-ccp-parastyle text runs, and preserve existing semantic headings.
+- Avoid reading a paragraph twice when its container also matches, and avoid manufacturing explicit bold markup from a heading's normal style.
+- Include paragraph-container and canvas counts, missing-text tracks and style values in Copy Word details.
+- Invalidate stale source signatures when Word paragraph-style or explicit link-destination attributes change.
+- Add capture-derived regression cases. Full recovery in the live Word document remains to be verified.
+
+## 1.3.5 — 2026-11-24 (Word browser feedback update)
+
+- Remove identifiable generated bullets and list numbers before text checks; preserve the original Word content.
+- Wait briefly for the Word editor and document text to load before scanning.
+- Read visible Word text even when Word hides it from its accessibility tree, and recognize additional explicit heading styles and link destinations.
+- Count headings and table text once in Word's reviewed-word total. When Word's own count is readable and much higher, show a specific incomplete-review warning.
+- Restore draft 'On this page' wording and heading checks. Bookmark destinations remain a manual check.
+- Allow one-cell tables as draft callout placeholders; move publication guidance to the manual checklist.
+- Replace technical Word explanations with editor actions, and make unavailable link checks explicit.
+- Add Copy Word details for diagnosing remaining missing content, heading styles and link addresses. It copies short text samples and formatting details only when requested.
+- Add regression cases for the reported failures. Live Word extraction still needs validation against the user's document structure.
+
+## 1.3.4 — 2026-11-24 (interim Word browser build)
+
+- Preserve the actual document URL and stable finding identities in Word reviews.
+- Map findings and page details to live Word elements; reject changed or expired locations.
+- Draw temporary highlights and labels outside the editable content, with no injected marks or formatting changes inside the document.
+- Route Word highlighting, overlays, clearing and section selection to the editor frame.
+- Preserve exposed headings, native/ARIA lists and tables, links, images and selected formatting through a sanitizing conversion.
+- Recognize additional Word SharePoint routes and regional Word editor hosts.
+- Show explicit browser-scan coverage limits and remove unsupported published-page, contrast and bookmark checks consistently from report aggregates.
+- Keep link-check finding identities stable across rescans; update the existing routing test mock.
+- Add Word adapter/routing tests and a real-rule-engine browser fixture. See WORD-BROWSER-TESTING.md for validation completed and live checks still required.
+
 ## 1.3.3 — 2026-09-21
 
 - Added page update date findings with **Review** after one calendar year and **Fix** after three calendar years, including CMS Lite dates outside the authored body and clearly labelled dates immediately after the H1 on other sites

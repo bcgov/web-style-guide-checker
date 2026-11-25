@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en-CA">
+<head><meta charset="utf-8"><title>Word editor fixture</title>
+<style>
+  body { margin:0; font:16px/1.5 Arial,sans-serif; }
+  [role=toolbar] { background:#ddd;padding:10px; }
+  [role=document] { margin:20px; padding:20px; max-width:760px; }
+  .ParagraphTextContent { margin:0 0 14px; }
+  [role=heading][aria-level="1"] { font-size:28px;font-weight:700; }
+  [role=heading][aria-level="2"] { font-size:22px;font-weight:700; }
+  table { border-collapse:collapse; } td,th { padding:8px;border:1px solid #aaa; }
+  .emphasis { font-weight:700; }
+</style></head>
+<body>
+  <div role="toolbar"><p>Ribbon: utilize is not document content.</p></div>
+  <div role="document" contenteditable="true">
+    <p class="ParagraphTextContent" role="heading" aria-level="1">Apply for a service</p>
+    <p class="ParagraphTextContent" id="plain">Please utilize the application form.</p>
+    <p class="ParagraphTextContent" id="runs">First <span>utilize</span> this, then <span>utilize</span> that.</p>
+    <p class="ParagraphTextContent" role="heading" aria-level="2">Before you apply</p>
+    <p class="ParagraphTextContent">Complete these steps:</p>
+    <ol><li><p class="ParagraphTextContent">Read the guidance</p></li><li><p class="ParagraphTextContent">Prepare your documents</p></li></ol>
+    <p class="ParagraphTextContent" role="heading" aria-level="2">Processing times</p>
+    <table><caption>Typical processing times</caption><tbody><tr><th scope="col"><p class="ParagraphTextContent">Request</p></th><th scope="col"><p class="ParagraphTextContent">Time</p></th></tr><tr><td><p class="ParagraphTextContent">Application</p></td><td><p class="ParagraphTextContent">2 days</p></td></tr></tbody></table>
+    <p class="ParagraphTextContent" role="heading" aria-level="2">Send your application</p>
+    <p class="ParagraphTextContent"><a href="https://example.com/form.pdf">Application form (PDF, 20KB)</a></p>
+    <p class="ParagraphTextContent"><span class="emphasis">This entire long passage has bold styling that should be available to the checker during review.</span></p>
+    <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="A process diagram" width="120" height="40">
+  </div>
+</body></html>

@@ -2,6 +2,10 @@
 
 Use this document to capture bugs, observations, questions and ideas identified while testing the Web Style Guide Checker.
 
+## Word browser interim build
+
+See [Word browser testing](WORD-BROWSER-TESTING.md) for the 1.3.4 build, completed checks and the live test checklist.
+
 ## Bugs
 
 ### Duplicate list punctuation findings

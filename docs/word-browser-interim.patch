@@ -1,0 +1,1700 @@
+--- a/CHANGELOG.md
++++ b/CHANGELOG.md
+@@ -3,6 +3,18 @@
+ All notable public changes to the B.C. Web Style Guide Checker will be recorded here.
+ 
+ ## Unreleased
++
++## 1.3.4 — 2026-11-24 (interim Word browser build)
++
++- Preserve the actual document URL and stable finding identities in Word reviews.
++- Map findings and page details to live Word elements; reject changed or expired locations.
++- Draw temporary highlights and labels outside the editable content, with no injected marks or formatting changes inside the document.
++- Route Word highlighting, overlays, clearing and section selection to the editor frame.
++- Preserve exposed headings, native/ARIA lists and tables, links, images and selected formatting through a sanitizing conversion.
++- Recognize additional Word SharePoint routes and regional Word editor hosts.
++- Show explicit browser-scan coverage limits and remove unsupported published-page, contrast and bookmark checks consistently from report aggregates.
++- Keep link-check finding identities stable across rescans; update the existing routing test mock.
++- Add Word adapter/routing tests and a real-rule-engine browser fixture. See WORD-BROWSER-TESTING.md for validation completed and live checks still required.
+ 
+ ## 1.3.3 — 2026-09-21
+ 
+--- a/README.md
++++ b/README.md
+@@ -6,7 +6,9 @@
+ 
+ The B.C. Web Style Guide Checker is a Chrome and Microsoft Edge extension that reviews webpages against selected requirements and recommendations in the B.C. Web Style Guide.
+ 
+-Version 1.3.3 combines security and data-retention controls with conservative structural, readability and proofreading checks. It is designed to improve useful coverage without turning contextual editorial judgement into automatic fixes.
++Version 1.3.4 is an interim Word browser testing build. See [Word browser testing](WORD-BROWSER-TESTING.md) for installation, supported features and known limits.
++
++The existing webpage checker combines security and data-retention controls with conservative structural, readability and proofreading checks. It is designed to improve useful coverage without turning contextual editorial judgement into automatic fixes.
+ 
+ The checker supports content review. It does not replace editorial, accessibility, legal, policy, service-design or user-research judgement.
+ 
+--- a/Testing-notes.md
++++ b/Testing-notes.md
+@@ -1,6 +1,10 @@
+ # Testing notes
+ 
+ Use this document to capture bugs, observations, questions and ideas identified while testing the Web Style Guide Checker.
++
++## Word browser interim build
++
++See [Word browser testing](WORD-BROWSER-TESTING.md) for the 1.3.4 build, completed checks and the live test checklist.
+ 
+ ## Bugs
+ 
+--- /dev/null
++++ b/WORD-BROWSER-TESTING.md
+@@ -0,0 +1,80 @@
++# Word browser testing
++
++Interim extension build: **1.3.4**. Shared rules remain **1.3.3**. This package has not been published to the upstream repository or deployed to other users.
++
++## Install or update
++
++1. Unzip this package into a new folder.
++2. Open `chrome://extensions` or `edge://extensions`.
++3. If your checker was loaded as an unpacked extension, replace the files in that existing extension folder with the contents of this package's `web-style-guide-checker` folder. Select **Reload** on the existing extension card. Keeping the existing loaded folder preserves the extension identity and its saved settings.
++4. To test separately, select **Load unpacked** and choose this package's `web-style-guide-checker` folder. Disable the other checker while testing. A separate extension instance may have separate saved data.
++5. Reload the browser tab containing Word after updating the extension. Open the checker and start a fresh scan.
++6. Allow the requested access to your document's site and Microsoft's Office editor frames. Word's editor uses a different origin from its surrounding SharePoint page.
++
++## Features implemented
++
++| Feature | Interim behaviour |
++| --- | --- |
++| Content checks | Reuses the existing checking engine against a sanitized copy of the document paragraphs Word exposes. |
++| Finding locations | Retains references to the original Word elements and validates them before locating. |
++| Highlighting | Draws a temporary overlay outside the editable document. Highlights the exact text when its position can be verified; otherwise outlines its source area. |
++| Stale findings | Changed, removed or expired source locations ask for a rescan. Live references are not reconstructed by guessing after an editor reload. |
++| Structure | Preserves recognized native and ARIA headings, lists, table rows/cells and headers. Preserves native captions and header references where exposed. |
++| Formatting | Copies selected computed text styles and converts exposed emphasis for the checking engine. Word's layout and application styling are excluded from the scan copy. |
++| Links and images | Preserves readable links and exposed images, including images outside paragraphs within the recognized document area. Alternative-text findings use the text exposed in the browser. |
++| Sections | Offers exposed H2 to H4 sections and scans the chosen section. Choose the section again after reloading the editor. |
++| Labels | Supports temporary heading, image-alt and link-destination labels in the Word frame. |
++| Reports | Uses the real document tab address for reports, exceptions and finding identities. Preserves stable identities for later link-check findings. |
++| Existing review tools | Continues using the current notes, decisions, allowed terms, exports and link-check workflows. |
++
++This implementation changes the existing extension. It adds no Office add-in, backend analysis service or new required manifest permissions. The scan requests optional access to `https://*.officeapps.live.com/*` in addition to the document's site. Content checking remains in the browser. Existing link verification and release-status requests still apply.
++
++## Limits
++
++- **Whole-file coverage is unverified.** The extension reads document content available in the browser DOM. It does not download the DOCX or automatically load every page. The interface and exports state the exposed paragraph count.
++- Word's editor must expose readable paragraph markup. An inaccessible or unsupported view produces an explicit error; the extension does not fall back to checking the ribbon as document content.
++- HTML metadata, published-page navigation, colour contrast, Word bookmark destinations and saved-area exclusions are unavailable in Word reviews.
++- Missing/empty image alt text, absent table headers/captions and an unrecognized main heading produce manual **Review** findings. Browser markup cannot establish that the corresponding setting is missing from the Word file. Link window behaviour is not checked.
++- Images, lists, tables and heading styles that Word does not expose in recognizable markup cannot be reliably checked. An empty inventory does not establish that the source file has no such content.
++- Browser DOM changes can invalidate a location. Rescan to refresh the results. A live mapping survives repeated script injection, but does not survive an editor reload or an extension reload.
++- Track Changes, comments, text boxes, headers, footers, collaboration, print view and protected/read-only modes require testing against the organization's Word environment. The extension does not interpret the underlying DOCX revision model.
++- Site approval and the organization's normal process for updating this extension still apply.
++
++## First live test
++
++Use a copy of a draft with a known set of paragraphs and at least two headings, a list, a table, an image and a hyperlink.
++
++1. Add **Please utilize this form** to a paragraph. Scan, open its plain-language finding and confirm that the corresponding text or paragraph receives a visible highlight.
++2. Select the next finding and **Show again on page**. Confirm the correct location changes and the previous highlight clears.
++3. Scroll, zoom and resize the Word view. Confirm highlights follow their content. Clear the overlays.
++4. Edit the flagged paragraph. Select its old finding. Confirm the checker asks for a rescan instead of marking a different passage.
++5. Compare the heading outline, lists, tables, images and links with the content Word currently exposes. Test each detail link and label overlay.
++6. Choose an H2 section, scan it and compare its findings/word count with a full exposed-content scan.
++7. Save a note and ignore a finding. Rescan without changing that passage and check that the review state persists. Then scan a second document containing the same wording and confirm the first document's state does not appear there.
++8. Reload Word. Confirm old locations require a fresh scan. Check a long document's final paragraph to establish whether this Word view exposes it before and after scrolling.
++9. Check Word's saved formatting, modified state, selection, undo history and tracked changes after showing/clearing highlights. The adapter is designed to leave the editable content unchanged; verify this in the live editor.
++10. Scan a normal webpage and a CMS Lite example to check the existing workflows.
++
++If locating fails, record the Word URL format, editing/reading mode, scan paragraph count, finding type and exact error message. An anonymized DOM sample around one paragraph and its enclosing document region will help adjust the adapter. Do not send sign-in tokens or sensitive document content.
++
++## Automated validation
++
++Completed in this environment:
++
++- **23 Word adapter/routing tests passed**, using DOM doubles and mocked browser calls. These cover structure, sanitization, identity, exact-match hints, stale locations, overlays, sections, frame routing and stable link-check findings.
++- **14 test files passed** in total, including the Word file and the existing non-browser suites for asset checks, preview lifecycle, helpers, CMS editor helpers, retention, network handling, rendering security, static build checks, navigation, exports, workbooks, feedback and batch state.
++- Syntax checks passed for the modified JavaScript.
++- No signed-in Word session was tested. Chromium-based suites could not be run here: the Playwright browser is absent and the system browser cannot launch in this execution environment. Do not treat the contract tests as a live Word compatibility result.
++
++A browser fixture at `tests/fixtures/word-editor.html` and `tests/word-online-browser.test.js` exercises the actual rule engine against representative Word-like HTML. It is included for execution where Chromium is available; it does not replace the live test above.
++
++Run these checks from the extension source directory:
++
++```sh
++npm ci
++npx playwright install chromium
++npm run test:word
++npm run test:ci
++```
++
++Strict CI mode treats missing browsers as a failure. The existing repository CI installs Chromium before running the complete suite. Dependencies are unchanged in this build.
+--- a/exclusions-ui.js
++++ b/exclusions-ui.js
+@@ -46,7 +46,7 @@
+   const url = state.activeTab && state.activeTab.url || "";
+   elements["excluded-areas-data-count"].textContent = `${(state.exclusions || []).length} saved`;
+   elements["clear-excluded-areas"].disabled = !(state.exclusions || []).length;
+-  const enabled = !isCmsLiteEditorUrl(url) && elements["exclude-areas"].checked;
++  const enabled = !isCmsLiteEditorUrl(url) && !isWordOnlineTab(url) && elements["exclude-areas"].checked;
+   elements["exclusion-scan-options"].hidden = !enabled;
+   elements["exclude-areas"].setAttribute("aria-expanded", String(enabled));
+   elements["exclusion-settings-areas"].innerHTML = "";
+@@ -115,6 +115,7 @@
+ }
+ 
+ async function openExclusionsDialog() {
++  if (isWordOnlineTab(state.activeTab?.url || "")) { showToast("Saved excluded areas are not available for Word browser reviews."); return; }
+   if (elements["more-dialog"].open) elements["more-dialog"].close();
+   elements["exclusions-status"].textContent = "";
+   exclusionReviewTab = await currentReviewTab().catch(() => null);
+--- a/manifest.json
++++ b/manifest.json
+@@ -1,7 +1,7 @@
+ {
+   "manifest_version": 3,
+   "name": "B.C. Web Style Guide Checker",
+-  "version": "1.3.3",
++  "version": "1.3.4",
+   "description": "Reviews web content against the B.C. Web Style Guide in a focused, accessible review workflow.",
+   "minimum_chrome_version": "116",
+   "permissions": [
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "web-style-guide-checker",
+-  "version": "1.3.3",
++  "version": "1.3.4",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "web-style-guide-checker",
+-      "version": "1.3.3",
++      "version": "1.3.4",
+       "devDependencies": {
+         "@bcgov/design-tokens": "^5.0.0",
+         "playwright": "^1.62.1"
+--- a/package.json
++++ b/package.json
+@@ -1,15 +1,16 @@
+ {
+   "name": "web-style-guide-checker",
+-  "version": "1.3.3",
++  "version": "1.3.4",
+   "private": true,
+   "description": "Chrome and Microsoft Edge extension that reviews webpages against selected requirements and recommendations in the B.C. Web Style Guide.",
+   "scripts": {
+     "sync:design-tokens": "node scripts/sync-design-tokens.js",
+     "sync:indigenous-names": "node scripts/sync-indigenous-names.js",
+-    "test": "node tests/asset-size.test.js && node tests/preview-lifecycle.test.js && node tests/helpers.test.js && node tests/cms-lite-editor.test.js && node tests/security-retention.test.js && node tests/network-helpers.test.js && node tests/rendering-security.test.js && node tests/static-build.test.js && node tests/review-exclusions.test.js && node tests/exclusion-workflow.test.js && node tests/review-navigation.test.js && node tests/export-model.test.js && node tests/workbook.test.js && node tests/feedback.test.js && node tests/batch-state.test.js && node tests/highlight.test.js && node tests/page-update-age.test.js && node tests/indigenous-content.test.js && node tests/indigenous-name-catalogue.test.js && node tests/feedback-accuracy.test.js && node tests/rules.test.js && node tests/browser-regression.test.js",
++    "test": "node tests/word-online.test.js && node tests/word-online-browser.test.js && node tests/asset-size.test.js && node tests/preview-lifecycle.test.js && node tests/helpers.test.js && node tests/cms-lite-editor.test.js && node tests/security-retention.test.js && node tests/network-helpers.test.js && node tests/rendering-security.test.js && node tests/static-build.test.js && node tests/review-exclusions.test.js && node tests/exclusion-workflow.test.js && node tests/review-navigation.test.js && node tests/export-model.test.js && node tests/workbook.test.js && node tests/feedback.test.js && node tests/batch-state.test.js && node tests/highlight.test.js && node tests/page-update-age.test.js && node tests/indigenous-content.test.js && node tests/indigenous-name-catalogue.test.js && node tests/feedback-accuracy.test.js && node tests/rules.test.js && node tests/browser-regression.test.js",
+     "test:ci": "node tests/run-ci-tests.js",
+     "test:rules": "node tests/rules.test.js",
+-    "test:browser": "node tests/browser-regression.test.js"
++    "test:browser": "node tests/browser-regression.test.js",
++    "test:word": "node tests/word-online.test.js && node tests/word-online-browser.test.js"
+   },
+   "devDependencies": {
+     "@bcgov/design-tokens": "^5.0.0",
+--- a/sidepanel.html
++++ b/sidepanel.html
+@@ -123,6 +123,7 @@
+         </section>
+ 
+         <section id="current-results" hidden>
++          <p id="word-review-notice" class="detail-help" role="status" hidden></p>
+           <div class="review-shell">
+             <div class="review-sticky">
+               <div class="review-tabs" role="tablist" aria-label="Current page views">
+@@ -523,8 +524,11 @@
+           <li>Published web pages</li>
+           <li>Draft or unpublished web pages</li>
+           <li>Web pages that require you to sign in</li>
++          <li>Draft web content in supported Word browser documents</li>
+         </ul>
+         <p><strong>Do not</strong> scan repositories, databases or other systems mainly used to store or manage <a href="https://www2.gov.bc.ca/gov/content?id=45F56451625849E49141D4AF85D8EEC2" target="_blank" rel="noopener noreferrer">personal information</a>.</p>
++
++        <p>Word browser reviews also need access to Microsoft's Office editor frames at officeapps.live.com. This access is requested when you choose to scan a Word document.</p>
+ 
+         <h3>What stays on your device</h3>
+         <p>Page analysis happens locally in your browser. Page content, findings and reports are not sent to external analysis or AI services.</p>
+--- a/sidepanel.js
++++ b/sidepanel.js
+@@ -86,6 +86,8 @@
+   locateOnNextRender: false,
+   overlayMode: "",
+   overlayTabId: null,
++  overlayWord: false,
++  wordHighlightTabId: null,
+   manualReportKey: "",
+   linkCheckRunning: false,
+   linkCheckPaused: false,
+@@ -275,7 +277,7 @@
+     "filter-panel", "filter-count", "active-filters", "clear-filters", "open-filter-button", "filter-close",
+     "list-controls", "list-review-panel", "guided-review-panel", "page-details-panel", "findings", "manual-checks",
+     "findings-tab-count", "review-issues-button", "review-skip-summary", "review-skip-message", "restore-skipped-rules", "finding-coverage", "view-reviewed-button", "reviewed-count", "link-check-shortcut", "review-back-button",
+-    "guided-progress", "guided-finding", "guided-previous", "guided-next", "workspace-review-note", "page-details", "manual-review",
++    "word-review-notice", "guided-progress", "guided-finding", "guided-previous", "guided-next", "workspace-review-note", "page-details", "manual-review",
+     "previous-issue-type", "next-issue-type", "current-issue-type",
+     "current-export-preset", "current-export-preset-description", "current-export-custom", "current-export-reviewed", "current-export-status", "current-export-confirmation",
+     "current-custom-summary", "current-custom-issues", "current-custom-findings", "current-custom-page-details", "current-custom-links", "current-custom-metadata",
+@@ -833,16 +835,60 @@
+ function isWordOnlineTab(url) {
+   try {
+     const parsed = new URL(url);
+-
+-    return (
+-      parsed.hostname === "bcgov-my.sharepoint.com" &&
+-      parsed.pathname.startsWith("/:w:/")
+-    );
+-  } catch (_) {
+-    return false;
+-  }
+-}
+-
++    const host = parsed.hostname.toLowerCase();
++    if (/^(?:[a-z0-9-]+-)?word-(?:edit|view)\.officeapps\.live\.com$/.test(host)) return true;
++    if (["word.cloud.microsoft", "word.office.com"].includes(host)) return true;
++    if (/(?:^|\.)sharepoint\.com$/.test(host)) {
++      const file = parsed.searchParams.get("file") || "";
++      if (file && !/\.docx?$/i.test(file)) return false;
++      return /^\/:w:\//i.test(parsed.pathname) || /\/(?:Doc|WopiFrame)\.aspx$/i.test(parsed.pathname) || /\.docx?$/i.test(parsed.pathname);
++    }
++    return host === "onedrive.live.com" && (/\/(?:edit|view)\.aspx$/i.test(parsed.pathname) || parsed.searchParams.has("resid"));
++  } catch (_) { return false; }
++}
++
++async function requestWordPagePermission(url) {
++  const origins = [originPattern(url), "https://*.officeapps.live.com/*"];
++  if (await chrome.permissions.contains({ origins })) return true;
++  return chrome.permissions.request({ origins });
++}
++
++async function wordEditorFrame(tabId, preferredFrameId = null) {
++  const frames = await chrome.scripting.executeScript({
++    target: { tabId, allFrames: true },
++    func: () => {
++      if (!/^(?:[a-z0-9-]+-)?word-(?:edit|view)\.officeapps\.live\.com$/i.test(location.hostname)) return null;
++      return { paragraphs: document.querySelectorAll("p.ParagraphTextContent,[role='document'] p,[role='document'] h1,[role='document'] h2,[role='document'] h3,[role='document'] h4,[role='document'] h5,[role='document'] h6").length };
++    }
++  });
++  const candidates = frames.filter(frame => frame.result?.paragraphs > 0);
++  const preferred = candidates.find(frame => frame.frameId === preferredFrameId);
++  if (preferred) return preferred;
++  if (candidates.length > 1) throw new Error("More than one Word editor was found. Open the document in its own tab and try again.");
++  if (!candidates.length) throw new Error("Readable Word content was not found. Wait for the document to load, or switch to editing view, and try again.");
++  return candidates[0];
++}
++
++async function runWordAction(tab, action, payload = {}) {
++  const report = state.activeReport;
++  const preferred = report?.settings?.wordOnline?.frameId;
++  const frame = await wordEditorFrame(tab.id, preferred);
++  const target = { tabId: tab.id, frameIds: [frame.frameId] };
++  await chrome.scripting.executeScript({ target, files: ["word-online-adapter.js"] });
++  const results = await chrome.scripting.executeScript({
++    target, args: [action, payload],
++    func: (name, data) => {
++      const adapter = globalThis.BCWordOnlineAdapter;
++      if (!adapter) return { status: "stale" };
++      if (name === "locate") return adapter.locate(data.selectors, data.finding);
++      if (name === "overlay") return adapter.showOverlay(data.mode, data.items);
++      if (name === "sections") return adapter.listSections();
++      if (name === "state") return adapter.getState();
++      return { status: "stale" };
++    }
++  });
++  return results[0]?.result;
++}
+ 
+ function showToast(message) {
+   const reviewToast = elements["review-toast"];
+@@ -1031,6 +1077,7 @@
+ function defaultSettings(url) {
+   const hostname = hostnameFor(url);
+   const profile = detectProfile(url);
++  if (isWordOnlineTab(url)) return { scope: "content", profile, canControlColour: false, useExclusions: false };
+   const saved = state.domainSettings[hostname] || {};
+   return {
+     scope: profile === "cms-lite" ? "content" : (saved.scope || "whole"),
+@@ -1044,17 +1091,18 @@
+   const activeUrl = (state.activeTab && state.activeTab.url) || "";
+   const profile = detectProfile(activeUrl);
+   const cmsEditor = profile === "cms-lite" && isCmsLiteEditorUrl(activeUrl);
+-  const scope = profile === "cms-lite"
++  const wordEditor = isWordOnlineTab(activeUrl);
++  const scope = wordEditor ? "content" : profile === "cms-lite"
+     ? (cmsEditor ? "content" : (elements["cms-whole-scan"].checked ? "whole" : "content"))
+     : ((document.querySelector("input[name='scope']:checked") || {}).value || "content");
+   return {
+     scope,
+     profile,
+-    canControlColour: profile === "cms-lite" ? false : elements["colour-control"].checked,
++    canControlColour: wordEditor || profile === "cms-lite" ? false : elements["colour-control"].checked,
+     sectionSelector: scope === "content" && state.selectedSection ? state.selectedSection.selector : "",
+     optionalChecks: { ...state.optionalChecks },
+-    useExclusions: !cmsEditor && elements["exclude-areas"].checked,
+-    exclusions: !cmsEditor && elements["exclude-areas"].checked && globalThis.BCReviewExclusions ? globalThis.BCReviewExclusions.normalizeRules(state.exclusions) : []
++    useExclusions: !wordEditor && !cmsEditor && elements["exclude-areas"].checked,
++    exclusions: !wordEditor && !cmsEditor && elements["exclude-areas"].checked && globalThis.BCReviewExclusions ? globalThis.BCReviewExclusions.normalizeRules(state.exclusions) : []
+   };
+ }
+ 
+@@ -1082,17 +1130,20 @@
+   const settings = selectedSettings();
+   const isCmsLite = settings.profile === "cms-lite";
+   const cmsEditor = isCmsLite && isCmsLiteEditorUrl((state.activeTab && state.activeTab.url) || "");
+-  elements["profile-badge"].textContent = cmsEditor ? "CMS Lite editor" : isCmsLite ? "CMS Lite page" : "Standard website";
++  const wordEditor = isWordOnlineTab(state.activeTab?.url || "");
++  elements["profile-badge"].textContent = wordEditor ? "Word in browser" : cmsEditor ? "CMS Lite editor" : isCmsLite ? "CMS Lite page" : "Standard website";
+   elements["cms-lite-settings"].hidden = !isCmsLite;
+-  elements["standard-scope-settings"].hidden = isCmsLite;
++  elements["standard-scope-settings"].hidden = isCmsLite || wordEditor;
+   elements["cms-whole-scan"].disabled = cmsEditor;
+   elements["cms-more-scan-options"].hidden = cmsEditor;
+   elements[isCmsLite ? "cms-exclusion-slot" : "standard-exclusion-slot"].append(elements["exclusion-scan-control"]);
+-  elements["exclusion-scan-control"].hidden = cmsEditor;
+-  elements["menu-exclusions"].hidden = cmsEditor;
+-  elements["colour-control-row"].hidden = settings.scope === "whole" || isCmsLite;
+-  elements["scope-note"].hidden = !isCmsLite && settings.scope === "content";
+-  if (cmsEditor) {
++  elements["exclusion-scan-control"].hidden = cmsEditor || wordEditor;
++  elements["menu-exclusions"].hidden = cmsEditor || wordEditor;
++  elements["colour-control-row"].hidden = wordEditor || settings.scope === "whole" || isCmsLite;
++  elements["scope-note"].hidden = !wordEditor && !isCmsLite && settings.scope === "content";
++  if (wordEditor) {
++    elements["scope-note"].textContent = "Reviews the document content Word exposes in this browser. Whole-file coverage, metadata, colour contrast, bookmarks and saved excluded areas are not checked.";
++  } else if (cmsEditor) {
+     elements["scope-note"].textContent = "Check the QA or live page for page structure, metadata and colour contrast.";
+   } else if (settings.scope === "whole") {
+     elements["scope-note"].textContent = "Includes colour contrast checks.";
+@@ -1103,7 +1154,7 @@
+   }
+   elements["section-scope-label"].textContent = settings.scope === "whole" ? "Whole page selected" : state.selectedSection
+     ? `${state.selectedSection.level} — ${state.selectedSection.text}`
+-    : isCmsLite ? "All editable content" : "All page content";
++    : wordEditor ? "All exposed document content" : isCmsLite ? "All editable content" : "All page content";
+   elements["clear-section-button"].hidden = settings.scope === "whole" || !state.selectedSection;
+   elements["choose-section-button"].disabled = settings.scope === "whole";
+ }
+@@ -1234,6 +1285,11 @@
+ }
+ 
+ function findingCoverageText(report) {
++  if (report.settings?.wordOnline) {
++    const count = report.settings.wordOnline.paragraphCount;
++    const limited = truncatedFindingRules(report).length ? " Some issue types reached the finding limit." : "";
++    return `Word browser review: ${count} exposed paragraphs. Whole-file coverage is unverified. Metadata, colour contrast, bookmarks and saved excluded areas are not checked.${limited}`;
++  }
+   const truncated = truncatedFindingRules(report);
+   if (!truncated.length) return report.settings && report.settings.emptyReviewScope
+     ? "No content remains in the selected review area."
+@@ -1307,13 +1363,17 @@
+   if (!tab || !tab.id || !report || !report.page || !report.page.instanceId) return false;
+   if (canonicalUrl(tab.url || "") !== canonicalUrl(report.page.url || "")) return true;
+   try {
++    if (report.settings?.wordOnline) {
++      const current = await runWordAction(tab, "state");
++      return !current || current.instanceId !== report.page.instanceId || current.signature !== report.page.wordSignature;
++    }
+     const results = await chrome.scripting.executeScript({
+       target: { tabId: tab.id },
+       func: () => String(performance.timeOrigin || "")
+     });
+     return Boolean(results[0] && results[0].result && results[0].result !== report.page.instanceId);
+   } catch (_) {
+-    return false;
++    return Boolean(report.settings?.wordOnline);
+   }
+ }
+ 
+@@ -1361,6 +1421,11 @@
+       };
+       try {
+         const tab = await currentReviewTab();
++        if (state.activeReport.settings.wordOnline) {
++          state.selectedSection = null;
++          elements["cache-note"].textContent = "Choose the Word section again before rescanning that section.";
++        }
++        if (!state.activeReport.settings.wordOnline) {
+         const results = tab && tab.id ? await chrome.scripting.executeScript({
+           target: { tabId: tab.id },
+           args: [state.selectedSection.selector],
+@@ -1369,6 +1434,7 @@
+         if (!results[0] || !results[0].result) {
+           state.selectedSection = null;
+           elements["cache-note"].textContent = "The previously selected section could not be found. The full page content is selected.";
++        }
+         }
+       } catch (_) {
+         state.selectedSection = null;
+@@ -2316,6 +2382,13 @@
+ 
+ function appendUniqueFinding(report, finding) {
+   if (!finding) return;
++  if (report.settings?.wordOnline && String(finding.selector || "").startsWith("bc-word:")) {
++    const source = [...(report.assets || []), ...(report.pageDetails?.links || [])]
++      .find(item => item.selector === finding.selector && item.wordStableSelector);
++    if (source) finding.fingerprint = globalThis.BCWebStyleGuideChecker.helpers.findingFingerprint(
++      report.page.url, { ...finding, selector: source.wordStableSelector }
++    );
++  }
+ 
+   const findingEditorKey = editorSourceKey(finding);
+ 
+@@ -3301,56 +3374,20 @@
+ }
+ 
+ async function scanWordOnlineTab(tabId, options) {
+-  const frames = await chrome.scripting.executeScript({
+-    target: { tabId, allFrames: true },
+-    func: () => location.hostname
++  const tab = await chrome.tabs.get(tabId);
++  const editorFrame = await wordEditorFrame(tabId);
++  const target = { tabId, frameIds: [editorFrame.frameId] };
++  await chrome.scripting.executeScript({ target, files: ["review-exclusions.js", "checker-core.js", "word-online-adapter.js"] });
++  const results = await chrome.scripting.executeScript({
++    target,
++    func: settings => globalThis.BCWordOnlineAdapter.scanWordContent(settings),
++    args: [{ ...options, pageUrlOverride: tab.url, wordTitle: tab.title || "Word document" }]
+   });
+-
+-  const editorFrame = frames.find(
+-    frame => frame.result === "cac-word-edit.officeapps.live.com"
+-  );
+-
+-  if (!editorFrame) {
+-    throw new Error(
+-      "Word editor not found. Wait for the document to load and try again."
+-    );
+-  }
+-
+-  await chrome.scripting.executeScript({
+-    target: {
+-      tabId,
+-      frameIds: [editorFrame.frameId]
+-    },
+-    files: [
+-      "review-exclusions.js",
+-      "checker-core.js",
+-      "word-online-adapter.js"
+-    ]
+-  });
+-
+-  const results = await chrome.scripting.executeScript({
+-    target: {
+-      tabId,
+-      frameIds: [editorFrame.frameId]
+-    },
+-    func: settings => {
+-      return globalThis.BCWordOnlineAdapter.scanWordContent(settings);
+-    },
+-    args: [options]
+-  });
+-
+   const report = results[0]?.result;
+-
+-  if (!report || report.error) {
+-    throw new Error(
+-      report?.error || "The Word document could not be scanned."
+-    );
+-  }
+-
++  if (!report || report.error) throw new Error(report?.error || "The Word document could not be scanned.");
++  report.settings.wordOnline.frameId = editorFrame.frameId;
+   return report;
+ }
+-
+-
+ 
+ async function scanTab(tabId, options) {
+   const tab = await chrome.tabs.get(tabId);
+@@ -4030,17 +4067,8 @@
+     if (!state.activeTab || !state.activeTab.id) throw new Error("No active browser tab was found.");
+     if (!isScannableUrl(state.activeTab.url)) throw new Error(unsupportedScanUrlMessage(state.activeTab.url));
+     
+-    // Word for the web uses a separate editor iframe
+-    if (isWordOnlineTab(state.activeTab.url)) {
+-      const wordEditorGranted = await requestPagePermission(
+-        "https://cac-word-edit.officeapps.live.com/"
+-      );
+-
+-      if (!wordEditorGranted) {
+-        throw new Error(
+-          "Access to the Word editor was not granted."
+-        );
+-      }
++    if (isWordOnlineTab(state.activeTab.url) && !await requestWordPagePermission(state.activeTab.url)) {
++      throw new Error("Access to the Word editor was not granted.");
+     }
+ 
+     const granted = await requestPagePermission(state.activeTab.url);
+@@ -4107,6 +4135,11 @@
+   if (typeof renderExclusionSettings === "function") renderExclusionSettings();
+   const report = state.activeReport;
+   if (!report) return;
++  const wordNotice = elements["word-review-notice"];
++  if (wordNotice) {
++    wordNotice.hidden = !report.settings?.wordOnline;
++    wordNotice.textContent = report.settings?.wordOnline ? findingCoverageText(report) : "";
++  }
+   const counts = reportCounts(report);
+   const openTotal = counts.fix + counts.check + counts.review;
+   const selectedSeverity = elements["severity-filter"].value || "all";
+@@ -4777,7 +4810,8 @@
+       true,
+       false,
+       finding.editorSource || null,
+-      Number(finding.editorRegion) || null
++      Number(finding.editorRegion) || null,
++      finding
+     );
+   }
+ }
+@@ -4962,7 +4996,7 @@
+   }
+ 
+   if (section === "images") {
+-    elements["page-details"].innerHTML = `${back}<h2>Images and alt text</h2><button class="button secondary" type="button" data-overlay="alts">Show alt text on page</button><ul class="detail-list">${details.images.length ? details.images.map(image => `<li><button class="detail-jump" type="button" data-selector="${escapeHtml(image.selector)}" ${editorDataAttributes(image)}><strong>${image.altState === "missing" ? "Missing alt attribute" : image.altState === "empty" ? "Empty alt (decorative)" : `Alt: ${escapeHtml(image.alt)}`}</strong><br><span class="component-note">${escapeHtml(image.src)}</span></button></li>`).join("") : `<li class="detail-empty-row">No visible images found.</li>`}</ul>`;
++    elements["page-details"].innerHTML = `${back}<h2>Images and alt text</h2>${report.settings?.wordOnline ? '<p class="detail-help">Only images and alternative text exposed by Word are included. An empty result does not confirm that the document has no images.</p>' : ""}<button class="button secondary" type="button" data-overlay="alts">Show alt text on page</button><ul class="detail-list">${details.images.length ? details.images.map(image => `<li><button class="detail-jump" type="button" data-selector="${escapeHtml(image.selector)}" ${editorDataAttributes(image)}><strong>${image.altState === "missing" ? "Missing alt attribute" : image.altState === "empty" ? "Empty alt (decorative)" : `Alt: ${escapeHtml(image.alt)}`}</strong><br><span class="component-note">${escapeHtml(image.src)}</span></button></li>`).join("") : `<li class="detail-empty-row">No visible images found.</li>`}</ul>`;
+     return;
+   }
+ 
+@@ -4999,7 +5033,9 @@
+ 
+   if (section === "metadata") {
+     if (metadataUnavailable) {
+-      elements["page-details"].innerHTML = `${back}<h2>Metadata and SEO</h2><div class="empty-state"><strong>Metadata is not available in the CMS Lite editor.</strong><br>Check the QA or live page to review the title, description, language and other metadata.</div>`;
++      elements["page-details"].innerHTML = report.settings?.wordOnline
++        ? `${back}<h2>Metadata and SEO</h2><div class="empty-state">Published-page metadata is not checked in Word. Review the published webpage to check its title, description and other metadata.</div>`
++        : `${back}<h2>Metadata and SEO</h2><div class="empty-state"><strong>Metadata is not available in the CMS Lite editor.</strong><br>Check the QA or live page to review the title, description, language and other metadata.</div>`;
+       return;
+     }
+     elements["page-details"].innerHTML = `${back}<h2>Metadata and SEO</h2><dl class="metadata-list">${metadataDefinition("HTML title", metadata.documentTitle)}${metadataDefinition("Meta description", metadata.description)}${metadataDefinition("Keywords", metadata.keywords)}${metadataDefinition("Canonical URL", metadata.canonical)}${metadataDefinition("Robots", metadata.robots)}${metadataDefinition("Page language", metadata.language)}${metadataDefinition("Structured data", `${metadata.jsonLdCount || 0} JSON-LD block${metadata.jsonLdCount === 1 ? "" : "s"}`)}${(metadata.custom || []).filter(item => !["keywords", "robots"].includes(item.name.toLowerCase())).map(item => metadataDefinition(item.name, item.value)).join("")}</dl>`;
+@@ -5469,7 +5505,8 @@
+   requireReport,
+   activateTab = false,
+   editorSource = null,
+-  editorRegion = null
++  editorRegion = null,
++  wordFinding = null
+ ) {
+   try {
+     const tab = await currentReviewTab();
+@@ -5491,6 +5528,16 @@
+     const selectors = (Array.isArray(selector) ? selector : [selector]).filter(Boolean);
+ 
+     if (!selectors.length) return;
++    if (selectors.some(value => String(value).startsWith("bc-word:"))) {
++      if (state.wordHighlightTabId && state.wordHighlightTabId !== tab.id) {
++        await chrome.scripting.executeScript({ target: { tabId: state.wordHighlightTabId, allFrames: true }, func: () => globalThis.BCWordOnlineAdapter?.clearHighlights() }).catch(() => {});
++      }
++      const result = await runWordAction(tab, "locate", { selectors, finding: wordFinding ? { matchText: wordFinding.matchText || wordFinding.flaggedToken || "", sourceMatchIndex: wordFinding.wordMatchIndex } : null });
++      state.wordHighlightTabId = tab.id;
++      if (result?.status !== "ok") showToast("This Word location changed or expired. Rescan the document to refresh it.");
++      if (activateTab) await chrome.tabs.update(tab.id, { active: true });
++      return;
++    }
+ 
+     await chrome.scripting.executeScript({
+       target: { tabId: tab.id },
+@@ -5542,7 +5589,8 @@
+       true,
+       workspaceSurface,
+       value.editorSource || (editorId ? { textareaId: editorId } : null),
+-      Number(value.editorRegion) || Number(editorRegion) || null
++      Number(value.editorRegion) || Number(editorRegion) || null,
++      value
+     );
+   }
+ 
+@@ -5556,10 +5604,20 @@
+ }
+ 
+ async function clearFindingHighlight() {
++  const wordTabId = state.wordHighlightTabId;
++  state.wordHighlightTabId = null;
++  if (wordTabId) {
++    await chrome.scripting.executeScript({ target: { tabId: wordTabId, allFrames: true }, func: () => globalThis.BCWordOnlineAdapter?.clearHighlights() }).catch(() => {});
++  }
+   try {
+     const tab = await currentReviewTab();
+ 
+     if (!tab || !tab.id) return;
++    if (wordTabId === tab.id) return;
++    if (isWordOnlineTab(tab.url)) {
++      await chrome.scripting.executeScript({ target: { tabId: tab.id, allFrames: true }, func: () => globalThis.BCWordOnlineAdapter?.clearHighlights() });
++      return;
++    }
+ 
+     await chrome.scripting.executeScript({
+       target: { tabId: tab.id },
+@@ -5605,12 +5663,16 @@
+   if (!tabId) return;
+   try {
+     await chrome.scripting.executeScript({
+-      target: { tabId },
+-      func: () => { if (typeof globalThis.__bcWsgOverlayCleanup === "function") globalThis.__bcWsgOverlayCleanup(); }
++      target: state.overlayWord ? { tabId, allFrames: true } : { tabId },
++      func: () => {
++        globalThis.BCWordOnlineAdapter?.clearOverlays();
++        if (typeof globalThis.__bcWsgOverlayCleanup === "function") globalThis.__bcWsgOverlayCleanup();
++      }
+     });
+   } catch (_) { }
+   state.overlayMode = "";
+   state.overlayTabId = null;
++  state.overlayWord = false;
+ }
+ 
+ async function runPageOverlay(mode) {
+@@ -5621,6 +5683,16 @@
+   if (!tab || !tab.id || canonicalUrl(tab.url) !== canonicalUrl(report.page.url)) { showToast("Open the scanned page to use overlays."); return; }
+   if (state.overlayTabId && state.overlayTabId !== tab.id) await clearPageOverlays();
+   const items = mode === "headings" ? report.pageDetails.headings : mode === "alts" ? report.pageDetails.images : report.pageDetails.links;
++  if (report.settings?.wordOnline) {
++    try {
++      const result = await runWordAction(tab, "overlay", { mode, items });
++      state.overlayMode = mode;
++      state.overlayTabId = tab.id;
++      state.overlayWord = true;
++      showToast(result?.status === "ok" ? `${result.count} Word labels shown.${result.skipped ? ` ${result.skipped} changed locations were skipped.` : ""}` : result?.status === "empty" ? "No matching content was exposed in this scan." : "These Word locations expired. Rescan the document.");
++    } catch (error) { showToast(readableScanError(error)); }
++    return;
++  }
+   await chrome.scripting.executeScript({
+     target: { tabId: tab.id },
+     files: ["cms-lite-editor.js"]
+@@ -5755,6 +5827,12 @@
+   try {
+     const tab = await currentReviewTab();
+     if (!tab || !tab.id || !isScannableUrl(tab.url)) throw new Error("Open a regular webpage first.");
++    if (isWordOnlineTab(tab.url)) {
++      if (!await requestWordPagePermission(tab.url)) throw new Error("Access to the Word editor was not granted.");
++      const sections = await runWordAction(tab, "sections");
++      if (sections?.error) throw new Error(sections.error);
++      state.availableSections = Array.isArray(sections) ? sections : [];
++    } else {
+     if (!await requestPagePermission(tab.url)) throw new Error("Access to this page was not granted.");
+     const profile = detectProfile(tab.url);
+     const results = await chrome.scripting.executeScript({
+@@ -5786,6 +5864,7 @@
+       }
+     });
+     state.availableSections = (results[0] && results[0].result) || [];
++    }
+     elements["section-list"].innerHTML = state.availableSections.length
+       ? state.availableSections.map((section, index) => `<button class="section-choice" type="button" data-index="${index}"><span>${escapeHtml(section.level)}</span>${escapeHtml(section.text)}</button>`).join("")
+       : `<div class="empty-state">No visible H2 to H4 sections were found.</div>`;
+--- a/tests/asset-size.test.js
++++ b/tests/asset-size.test.js
+@@ -234,6 +234,8 @@
+   const { context } = environment(response(296 * 1024));
+   const { report } = fixture(context);
+   context.injectScanner = async () => report;
++  context.chrome = { tabs: { get: async () => ({ url: report.page.url }) } };
++  vm.runInContext(shippedFunction("isWordOnlineTab"), context);
+   const scanned = await context.scanTab(10, {});
+   assert.equal(scanned, report);
+   assert.equal(scanned.issues[0].suggestion, "Add (PDF, 296KB) to the link text.");
+--- /dev/null
++++ b/tests/fixtures/word-dom.js
+@@ -0,0 +1,103 @@
++"use strict";
++// A small DOM double for adapter contracts. Layout/Office behaviour is covered
++// separately by word-online-browser.test.js and the manual Word checklist.
++const inherited = new Set(["fontWeight", "fontStyle", "fontSize", "fontFamily", "whiteSpace", "textAlign", "visibility"]);
++const defaults = { fontWeight: "400", fontStyle: "normal", fontSize: "16px", whiteSpace: "normal", textAlign: "left", display: "block", visibility: "visible", textDecorationLine: "none" };
++const camel = name => name.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
++function computed(element) {
++  const parent = element.parentElement ? computed(element.parentElement) : defaults;
++  const result = { ...defaults };
++  for (const key of inherited) result[key] = parent[key] || defaults[key];
++  for (const part of (element.attrs.style || "").split(";")) {
++    const index = part.indexOf(":");
++    if (index >= 0) result[camel(part.slice(0, index).trim())] = part.slice(index + 1).trim();
++  }
++  return { ...result, ...element.style };
++}
++function simpleMatch(element, selector) {
++  if (!element.tagName) return false;
++  let rest = selector.trim();
++  const tag = /^(\*|[\w-]+)/.exec(rest);
++  if (tag) { if (tag[0] !== "*" && tag[0].toUpperCase() !== element.tagName) return false; rest = rest.slice(tag[0].length); }
++  while (rest) {
++    const id = /^#([\w-]+)/.exec(rest);
++    if (id) { if (element.id !== id[1]) return false; rest = rest.slice(id[0].length); continue; }
++    const cls = /^\.([\w-]+)/.exec(rest);
++    if (cls) { if (!(element.attrs.class || "").split(/\s+/).includes(cls[1])) return false; rest = rest.slice(cls[0].length); continue; }
++    const attr = /^\[([\w-]+)(?:(\^=|=)['"]?([^'"\]]*)['"]?)?\]/.exec(rest);
++    if (attr) {
++      const value = element.getAttribute(attr[1]);
++      if (value === null || attr[2] === "=" && value !== attr[3] || attr[2] === "^=" && !value.startsWith(attr[3])) return false;
++      rest = rest.slice(attr[0].length); continue;
++    }
++    throw new Error(`Unsupported fixture selector: ${selector}`);
++  }
++  return true;
++}
++function matches(element, selector) {
++  return selector.split(",").some(part => {
++    const pieces = part.trim().split(/\s+(?![^\[]*\])/);
++    let cursor = element;
++    if (!simpleMatch(cursor, pieces.pop())) return false;
++    while (pieces.length) {
++      const next = pieces.pop(); cursor = cursor.parentElement;
++      while (cursor && !simpleMatch(cursor, next)) cursor = cursor.parentElement;
++      if (!cursor) return false;
++    }
++    return true;
++  });
++}
++class Node {
++  constructor(type, doc) { this.nodeType = type; this.ownerDocument = doc; this.childNodes = []; this.parentNode = null; }
++  get parentElement() { return this.parentNode?.nodeType === 1 ? this.parentNode : null; }
++  get children() { return this.childNodes.filter(node => node.nodeType === 1); }
++  get isConnected() { return this.nodeType === 9 || Boolean(this.parentNode?.isConnected); }
++  get textContent() { return this.nodeType === 3 ? this.nodeValue : this.childNodes.map(node => node.textContent).join(""); }
++  set textContent(value) { this.replaceChildren(); if (value) this.appendChild(this.ownerDocument.createTextNode(value)); }
++  appendChild(node) { if (node.parentNode) node.remove(); this.childNodes.push(node); node.parentNode = this; return node; }
++  replaceChildren(...nodes) { for (const node of this.childNodes) node.parentNode = null; this.childNodes = []; nodes.forEach(node => this.appendChild(node)); }
++  remove() { if (this.parentNode) { this.parentNode.childNodes = this.parentNode.childNodes.filter(node => node !== this); this.parentNode = null; } }
++  contains(node) { return node === this || this.childNodes.some(child => child.contains(node)); }
++  querySelectorAll(selector) { const result = []; const visit = node => { for (const child of node.childNodes) { if (child.nodeType === 1 && matches(child, selector)) result.push(child); visit(child); } }; visit(this); return result; }
++  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
++}
++class Element extends Node {
++  constructor(tag, doc) { super(1, doc); this.tagName = tag.toUpperCase(); this.attrs = {}; this.style = {}; }
++  setAttribute(name, value) { this.attrs[name] = String(value); }
++  getAttribute(name) { return this.attrs[name] ?? null; }
++  hasAttribute(name) { return name in this.attrs; }
++  matches(selector) { return matches(this, selector); }
++  closest(selector) { for (let node = this; node; node = node.parentElement) if (node.matches(selector)) return node; return null; }
++  get id() { return this.attrs.id || ""; }
++  set id(value) { this.setAttribute("id", value); }
++  get lang() { return this.attrs.lang || ""; }
++  set lang(value) { this.setAttribute("lang", value); }
++  get src() { return this.attrs.src || ""; }
++  set src(value) { this.setAttribute("src", value); }
++  get alt() { return this.attrs.alt || ""; }
++  set alt(value) { this.setAttribute("alt", value); }
++  get innerText() { return this.textContent; }
++  scrollIntoView() { this.scrolled = true; }
++  getBoundingClientRect() { return {left: 20, top: 100, right: 320, bottom: 125, width: 300, height: 25}; }
++  attachShadow() { this.shadow = new Element("shadow", this.ownerDocument); this.shadow.parentNode = this; return this.shadow; }
++}
++class Document extends Node {
++  constructor(hostname = "cac-word-edit.officeapps.live.com") {
++    super(9, null); this.ownerDocument = this;
++    this.location = {hostname, href: hostname ? `https://${hostname}/editor` : "about:blank"};
++    this.baseURI = this.location.href; this.title = "Example document";
++    this.documentElement = new Element("html", this); this.appendChild(this.documentElement);
++    this.body = new Element("body", this); this.documentElement.appendChild(this.body);
++    this.defaultView = {getComputedStyle: computed, performance:{timeOrigin:42}};
++    this.implementation = {createHTMLDocument: () => new Document("")};
++  }
++  createTextNode(value) { const node = new Node(3, this); node.nodeValue = String(value); return node; }
++  createElement(tag) { const element = new Element(tag, this); if (tag === "iframe") element.contentDocument = new Document(""); return element; }
++  importNode(node, deep) { if (node.nodeType === 3) return this.createTextNode(node.nodeValue); const result = this.createElement(node.tagName.toLowerCase()); result.attrs={...node.attrs}; result.style={...node.style}; if (deep) node.childNodes.forEach(child => result.appendChild(this.importNode(child, true))); return result; }
++  getElementById(id) { return this.querySelector(`#${id}`); }
++  createTreeWalker(root) { const nodes=[]; const visit=node=>{for(const child of node.childNodes){if(child.nodeType===3)nodes.push(child);visit(child);}};visit(root);let index=0;return {nextNode:()=>nodes[index++]||null}; }
++  createRange() { return {setStart(node,offset){this.startContainer=node;this.startOffset=offset;},setEnd(node,offset){this.endContainer=node;this.endOffset=offset;},getClientRects(){return [{left:20,top:100,right:80,bottom:125,width:60,height:25}];}}; }
++}
++function element(doc, tag, attrs = {}, ...children) { const node=doc.createElement(tag);for(const [key,value]of Object.entries(attrs))node.setAttribute(key,value);for(const child of children)node.appendChild(typeof child==='string'?doc.createTextNode(child):child);return node; }
++function serialize(node) { return node.nodeType===3 ? node.nodeValue : [node.tagName||'document', {...node.attrs}, {...node.style}, node.childNodes.map(serialize)]; }
++module.exports = {Document, element, serialize};
+--- /dev/null
++++ b/tests/fixtures/word-editor.html
+@@ -0,0 +1,30 @@
++<!doctype html>
++<html lang="en-CA">
++<head><meta charset="utf-8"><title>Word editor fixture</title>
++<style>
++  body { margin:0; font:16px/1.5 Arial,sans-serif; }
++  [role=toolbar] { background:#ddd;padding:10px; }
++  [role=document] { margin:20px; padding:20px; max-width:760px; }
++  .ParagraphTextContent { margin:0 0 14px; }
++  [role=heading][aria-level="1"] { font-size:28px;font-weight:700; }
++  [role=heading][aria-level="2"] { font-size:22px;font-weight:700; }
++  table { border-collapse:collapse; } td,th { padding:8px;border:1px solid #aaa; }
++  .emphasis { font-weight:700; }
++</style></head>
++<body>
++  <div role="toolbar"><p>Ribbon: utilize is not document content.</p></div>
++  <div role="document" contenteditable="true">
++    <p class="ParagraphTextContent" role="heading" aria-level="1">Apply for a service</p>
++    <p class="ParagraphTextContent" id="plain">Please utilize the application form.</p>
++    <p class="ParagraphTextContent" id="runs">First <span>utilize</span> this, then <span>utilize</span> that.</p>
++    <p class="ParagraphTextContent" role="heading" aria-level="2">Before you apply</p>
++    <p class="ParagraphTextContent">Complete these steps:</p>
++    <ol><li><p class="ParagraphTextContent">Read the guidance</p></li><li><p class="ParagraphTextContent">Prepare your documents</p></li></ol>
++    <p class="ParagraphTextContent" role="heading" aria-level="2">Processing times</p>
++    <table><caption>Typical processing times</caption><tbody><tr><th scope="col"><p class="ParagraphTextContent">Request</p></th><th scope="col"><p class="ParagraphTextContent">Time</p></th></tr><tr><td><p class="ParagraphTextContent">Application</p></td><td><p class="ParagraphTextContent">2 days</p></td></tr></tbody></table>
++    <p class="ParagraphTextContent" role="heading" aria-level="2">Send your application</p>
++    <p class="ParagraphTextContent"><a href="https://example.com/form.pdf">Application form (PDF, 20KB)</a></p>
++    <p class="ParagraphTextContent"><span class="emphasis">This entire long passage has bold styling that should be available to the checker during review.</span></p>
++    <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" alt="A process diagram" width="120" height="40">
++  </div>
++</body></html>
+--- a/tests/preview-lifecycle.test.js
++++ b/tests/preview-lifecycle.test.js
+@@ -52,7 +52,7 @@
+ assert.equal(lifecycle.validatePolicy(policy({ latestVersion: "1.3.4", minimumSupportedVersion: "99.0.0" })), null);
+ assert.equal(lifecycle.validatePolicy(policy({ blockedVersions: ["1.3.2", "not-a-version"] })), null);
+ 
+-assert.equal(manifest.version, "1.3.3");
++assert.equal(manifest.version, "1.3.4");
+ 
+ const publishedPolicy = JSON.parse(fs.readFileSync(path.join(root, "preview-status.json"), "utf8"));
+ const formerBuild = lifecycle.evaluatePolicy(publishedPolicy, "1.3.1", "2026-09-03");
+--- a/tests/static-build.test.js
++++ b/tests/static-build.test.js
+@@ -12,7 +12,7 @@
+ const packageManifest = JSON.parse(read("package.json"));
+ const packageLock = JSON.parse(read("package-lock.json"));
+ assert.equal(manifest.manifest_version, 3);
+-assert.equal(manifest.version, "1.3.3");
++assert.equal(manifest.version, "1.3.4");
+ assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self'; object-src 'self';", "Extension pages must declare an explicit CSP without restricting link-check destinations");
+ assert.equal(packageManifest.version, manifest.version, "Package and extension versions must match");
+ assert.equal(packageLock.version, packageManifest.version, "Package-lock version must match package.json");
+@@ -302,7 +302,7 @@
+ assert.match(html, /<\/div>\s*<div class="review-summary">\s*<div id="list-controls"/, "The findings summary must sit outside the sticky tab row");
+ assert.match(script, /function resetGuidedFindingPosition\(\)[\s\S]*querySelector\("\.finding"\)[\s\S]*scrollIntoView\(\{ block: "start" \}\)/, "Finding navigation must place the finding card beneath the sticky tabs");
+ assert.match(script, /function resetGuidedFindingPosition\(\)[\s\S]*querySelector\("\.action-confirmation"\)[\s\S]*\(confirmation \|\| finding\)\.scrollIntoView/, "Review confirmations must take scroll priority over the next finding");
+-assert.match(script, /highlightSelector\(\s*findingSelectors\(finding\),\s*true,\s*false,\s*finding\.editorSource \|\| null,\s*Number\(finding\.editorRegion\) \|\| null\s*\)/, "Automatic page following must preserve the CMS Lite editor source and region without activating another tab");
++assert.match(script, /highlightSelector\(\s*findingSelectors\(finding\),\s*true,\s*false,\s*finding\.editorSource \|\| null,\s*Number\(finding\.editorRegion\) \|\| null,\s*finding\s*\)/, "Automatic page following must preserve the CMS Lite editor source and region without activating another tab");
+ const editorExcludedRules = (script.match(/const editorExcludedRules = new Set\(\[([\s\S]*?)\]\);/) || [])[1] || "";
+ assert.doesNotMatch(editorExcludedRules, /undefined-acronym/, "CMS Lite editor aggregation must retain undefined-acronym findings");
+ assert.match(script, /editorAcronymFindingIncluded\([\s\S]*earlierEditorTexts[\s\S]*seenEditorAcronyms/, "CMS Lite editor aggregation must reconcile definitions and first use across fields");
+--- /dev/null
++++ b/tests/word-online-browser.test.js
+@@ -0,0 +1,56 @@
++"use strict";
++const assert = require("node:assert/strict");
++const fs = require("node:fs");
++const path = require("node:path");
++const root = path.resolve(__dirname,"..");
++const strict = process.env.REQUIRE_BROWSER_TESTS === "1";
++let chromium;
++try { ({chromium}=require("playwright")); }
++catch(error) { if(strict) throw error; console.log("Word browser tests skipped: Playwright is not installed."); process.exit(0); }
++(async()=>{
++  const launchOptions={headless:true};
++  if(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH) launchOptions.executablePath=process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH;
++  const browser=await chromium.launch(launchOptions);
++  try {
++    const page=await browser.newPage();
++    const html=fs.readFileSync(path.join(__dirname,"fixtures","word-editor.html"),"utf8");
++    await page.route("https://cac-word-edit.officeapps.live.com/**",route=>route.fulfill({contentType:"text/html",body:html}));
++    await page.goto("https://cac-word-edit.officeapps.live.com/editor");
++    for(const file of ["review-exclusions.js","checker-core.js","word-online-adapter.js"]) await page.addScriptTag({path:path.join(root,file)});
++    const result=await page.evaluate(()=>{
++      const before=document.querySelector("[role='document']").outerHTML;
++      const adapter=BCWordOnlineAdapter;
++      const settings={pageUrlOverride:"https://bcgov-my.sharepoint.com/:w:/r/document-one.docx",wordTitle:"Draft guidance"};
++      const report=adapter.scanWordContent(settings);
++      const plain=report.issues.find(issue=>issue.ruleId==="complex-phrase"&&issue.evidence.includes("Please"));
++      const located=adapter.locate([plain.selector],{matchText:plain.matchText,sourceMatchIndex:plain.wordMatchIndex});
++      const during=document.querySelector("[role='document']").outerHTML;
++      adapter.clearHighlights();
++      const overlay=adapter.showOverlay("headings",report.pageDetails.headings);
++      adapter.clearOverlays();
++      const sections=adapter.listSections();
++      const sectionReport=adapter.scanWordContent({...settings,sectionSelector:sections[0].selector});
++      const next=adapter.scanWordContent({...settings,pageUrlOverride:"https://bcgov-my.sharepoint.com/:w:/r/document-two.docx"});
++      const nextPlain=next.issues.find(issue=>issue.ruleId==="complex-phrase"&&issue.evidence.includes("Please"));
++      document.querySelector("#plain").textContent="An edited paragraph.";
++      const stale=adapter.locate([plain.selector]);
++      return {report,located,overlay,sectionReport,stale,unchanged:before===during,afterClearLayers:document.querySelectorAll("[data-bc-word-review-layer]").length,differentFingerprint:plain.fingerprint!==nextPlain.fingerprint};
++    });
++    assert.equal(result.report.error,undefined);
++    assert.equal(result.report.page.url,"https://bcgov-my.sharepoint.com/:w:/r/document-one.docx");
++    assert.ok(result.report.stats.words>20);
++    assert.equal(result.report.pageDetails.counts.lists,1);
++    assert.equal(result.report.pageDetails.counts.tables,1);
++    assert.equal(result.report.pageDetails.images.length,1);
++    assert.equal(result.report.pageDetails.links.length,1);
++    for(const rule of ["meta-description","on-this-page-missing","broken-image","contrast","contrast-unverified"]) assert.equal(result.report.issues.some(issue=>issue.ruleId===rule),false,rule);
++    assert.equal(result.located.status,"ok");assert.equal(result.located.exact,true);
++    assert.equal(result.unchanged,true);assert.equal(result.overlay.status,"ok");assert.equal(result.afterClearLayers,0);
++    assert.ok(result.sectionReport.settings.sectionSelector.startsWith("bc-word:"));assert.equal(result.sectionReport.settings.sectionLabel,"Before you apply");
++    assert.equal(result.stale.status,"stale");assert.equal(result.differentFingerprint,true);
++    console.log("Word browser fixture tests passed with the real rule engine.");
++  } finally {await browser.close();}
++})().catch(error=>{
++  if(!strict && /Executable doesn't exist/i.test(String(error?.message))) { console.log("Word browser tests skipped: Playwright Chromium is not installed."); return; }
++  console.error(error);process.exitCode=1;
++});
+--- /dev/null
++++ b/tests/word-online.test.js
+@@ -0,0 +1,189 @@
++"use strict";
++const assert = require("node:assert/strict");
++const fs = require("node:fs");
++const path = require("node:path");
++const vm = require("node:vm");
++const { test } = require("node:test");
++const { Document, element: el, serialize } = require("./fixtures/word-dom");
++const root = path.resolve(__dirname, "..");
++const source = fs.readFileSync(path.join(root, "word-online-adapter.js"), "utf8");
++const panel = fs.readFileSync(path.join(root, "sidepanel.js"), "utf8");
++function shipped(name) {
++  const start = new RegExp(`^(?:async )?function ${name}\\(`,"m").exec(panel);
++  assert.ok(start, name);
++  const tail = panel.slice(start.index + start[0].length);
++  const next = /\n(?:async )?function \w+\(/.exec(tail);
++  return panel.slice(start.index, start.index + start[0].length + next.index);
++}
++function fixture() {
++  const doc = new Document();
++  const p = (text, attrs={}) => el(doc,"p",{class:"ParagraphTextContent",...attrs},text);
++  const title=p("Draft guidance",{role:"heading","aria-level":"1",lang:"en-CA"});
++  const para=p("Please utilize this form and utilize it again.");
++  const heading=p("How to apply",{role:"heading","aria-level":"2"});
++  const list=el(doc,"ol",{start:"2"},el(doc,"li",{},p("First step")),el(doc,"li",{},p("Next step")));
++  const table=el(doc,"table",{},el(doc,"caption",{},"Processing times"),el(doc,"tr",{},el(doc,"th",{scope:"col"},p("Task")),el(doc,"td",{},p("Apply"))));
++  const link=el(doc,"a",{href:"https://example.com/form.pdf"},"Application form");
++  const linked=p("");linked.appendChild(link);
++  const image=el(doc,"img",{src:"https://example.com/diagram.png",alt:"A process diagram"});
++  const area=el(doc,"div",{role:"document"},title,para,heading,list,table,linked,image);
++  doc.body.appendChild(el(doc,"div",{role:"toolbar"},el(doc,"p",{},"Ribbon text must not be scanned")));
++  doc.body.appendChild(area);
++  const events = new Set();
++  const context=vm.createContext({document:doc,URL,Date,Map,Set,Number,String,Array,Math,innerHeight:900,innerWidth:1200,
++    requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{},addEventListener:n=>events.add(n),removeEventListener:n=>events.delete(n)});
++  vm.runInContext(source,context);
++  let scanOptions, scannedDoc;
++  context.BCWebStyleGuideChecker={scanPage:(scanDoc,options)=>{
++    scanOptions=options;scannedDoc=scanDoc;
++    const copied=(scanDoc.querySelectorAll("p").find(p=>p.textContent.includes("utilize")) || scanDoc.querySelector("p"));
++    const selector=`#${copied.id}`;
++    const headings=scanDoc.querySelectorAll("h1,h2,h3,h4,h5,h6").map(h=>({selector:`#${h.id}`,level:Number(h.tagName.slice(1)),text:h.textContent}));
++    const links=scanDoc.querySelectorAll("a[href]").map(a=>({selector:`#${a.id}`,href:a.getAttribute("href"),text:a.textContent}));
++    const images=scanDoc.querySelectorAll("img").map(img=>({selector:`#${img.id}`,src:img.src,alt:img.alt,altState:"provided"}));
++    const issues=[{ruleId:"complex-phrase",selector,severity:"check",automaticStatus:"open",occurrenceCount:1,matchText:"utilize",matchIndex:12,evidence:copied.textContent,evidenceMatchIndex:copied.textContent.indexOf("utilize"),fingerprint:`${options.pageUrlOverride}|${selector}|utilize`,selectors:[selector],diagnosticItems:[{selector}]} ,{ruleId:"contrast",selector,severity:"check",automaticStatus:"open"},{ruleId:"meta-description",selector,severity:"check",automaticStatus:"open"}];
++    return {page:{url:options.pageUrlOverride,instanceId:"temporary"},settings:{sectionSelector:options.sectionSelector},issues,assets:links.map(x=>({...x})),totals:{"complex-phrase":1,contrast:1,"meta-description":1},severityCounts:{check:3,fix:0,review:0},findingLimits:{perRule:500,complete:false,truncatedRules:[{ruleId:"contrast"}]},pageDetails:{headings,links,images,metadata:{},counts:{lists:scanDoc.querySelectorAll("ul,ol").length,tables:scanDoc.querySelectorAll("table").length}},manualChecks:[{title:"Mobile use"},{title:"Purpose and audience"}]};
++  }};
++  return {doc,context,adapter:context.BCWordOnlineAdapter,title,para,heading,area,list,table,image,events,get scanOptions(){return scanOptions;},get scannedDoc(){return scannedDoc;}};
++}
++const options={pageUrlOverride:"https://bcgov-my.sharepoint.com/:w:/r/test.docx",wordTitle:"Draft guidance"};
++test("Extracts document structures, language and images outside paragraphs without ribbon text",()=>{
++  const f=fixture(); const extracted=f.adapter.extractWordContent(); const doc=extracted.document;
++  assert.equal(doc.querySelectorAll("h1").length,1);assert.equal(doc.querySelector("h1").lang,"en-CA");
++  assert.equal(doc.querySelectorAll("ol").length,1);assert.equal(doc.querySelector("ol").getAttribute("start"),"2");
++  assert.equal(doc.querySelectorAll("table").length,1);assert.equal(doc.querySelector("th").getAttribute("scope"),"col");
++  assert.equal(doc.querySelector("caption").textContent,"Processing times");assert.equal(doc.querySelectorAll("img").length,1);
++  assert.doesNotMatch(doc.body.textContent,/Ribbon/);assert.match(doc.querySelector("img").src,/^data:/);
++});
++test("Sanitizes active content, event handlers and script links without mutating the source",()=>{
++  const f=fixture();const unsafe=el(f.doc,"span",{onclick:"alert(1)"},el(f.doc,"script",{},"bad script"),el(f.doc,"a",{href:"javascript:alert(1)"},"bad link"));f.para.appendChild(unsafe);
++  const before=serialize(f.doc.body);const extracted=f.adapter.extractWordContent();
++  assert.equal(extracted.document.querySelectorAll("script,[onclick],a[href='javascript:alert(1)']").length,0);
++  assert.deepEqual(serialize(f.doc.body),before);
++});
++test("Recognizes semantic heading wrappers and skips hidden duplicate content",()=>{
++  const f=fixture();f.heading.attrs={class:"ParagraphTextContent"};
++  const wrapper=el(f.doc,"div",{role:"heading","aria-level":"3"});f.heading.remove();wrapper.appendChild(f.heading);f.area.appendChild(wrapper);
++  f.area.appendChild(el(f.doc,"div",{hidden:""},el(f.doc,"p",{class:"ParagraphTextContent"},"Hidden duplicate")));
++  const extracted=f.adapter.extractWordContent();assert.equal(extracted.document.querySelector("h3").textContent,"How to apply");assert.doesNotMatch(extracted.document.body.textContent,/Hidden duplicate/);
++});
++test("Converts exposed ARIA lists and tables and preserves styled emphasis",()=>{
++  const f=fixture();f.list.remove();f.table.remove();
++  const p=el(f.doc,"p",{class:"ParagraphTextContent",style:"font-weight:700"},"Bold paragraph");
++  f.area.appendChild(el(f.doc,"div",{role:"list"},el(f.doc,"div",{role:"listitem"},p)));
++  f.area.appendChild(el(f.doc,"div",{role:"table"},el(f.doc,"div",{role:"row"},el(f.doc,"div",{role:"columnheader"},el(f.doc,"p",{class:"ParagraphTextContent"},"Header")))));
++  const extracted=f.adapter.extractWordContent();assert.equal(extracted.document.querySelectorAll("ul li").length,1);assert.equal(extracted.document.querySelector("th").getAttribute("scope"),"col");assert.equal(extracted.document.querySelector("strong").textContent,"Bold paragraph");
++});
++test("Scans with real identity, consistent aggregates and mapped nested locations",()=>{
++  const f=fixture();const report=f.adapter.scanWordContent({...options,scope:"whole",exclusions:[{id:"ignored"}]});
++  assert.equal(report.page.url,options.pageUrlOverride);assert.equal(report.page.instanceId,"42");assert.ok(report.page.wordSignature);
++  assert.equal(f.scanOptions.scope,"content");assert.equal(f.scanOptions.canControlColour,false);assert.equal(f.scanOptions.exclusions.length,0);
++  assert.deepEqual(Array.from(report.issues,x=>x.ruleId),["complex-phrase"]);assert.equal(report.totals.contrast,undefined);assert.equal(report.severityCounts.check,1);assert.equal(report.findingLimits.complete,true);
++  assert.match(report.issues[0].selector,/^bc-word:/);assert.equal(report.issues[0].diagnosticItems[0].selector,report.issues[0].selector);
++  assert.equal(report.issues[0].selectors[0],report.issues[0].selector);assert.match(report.assets[0].selector,/^bc-word:/);assert.match(report.pageDetails.headings[0].selector,/^bc-word:/);
++  assert.equal(report.pageDetails.images[0].src,"https://example.com/diagram.png");assert.equal(report.pageDetails.metadata.unavailable,true);
++  assert.equal(f.doc.querySelectorAll("iframe").length,0);assert.equal(report.manualChecks.length,1);
++});
++test("Separate documents have different finding identities; rescans retain stable fingerprints",()=>{
++  const f=fixture();const first=f.adapter.scanWordContent(options);const second=f.adapter.scanWordContent(options);
++  const third=f.adapter.scanWordContent({...options,pageUrlOverride:options.pageUrlOverride+"?document=two"});
++  assert.equal(first.issues[0].fingerprint,second.issues[0].fingerprint);assert.notEqual(second.issues[0].selector,first.issues[0].selector);assert.notEqual(third.issues[0].fingerprint,first.issues[0].fingerprint);
++});
++test("Locating and clearing an exact repeated occurrence preserve editor DOM and styles",()=>{
++  const f=fixture();const before=serialize(f.doc.body);const report=f.adapter.scanWordContent(options);
++  const finding=report.issues[0];const result=f.adapter.locate([finding.selector],{matchText:"utilize",sourceMatchIndex:f.para.textContent.lastIndexOf("utilize")});
++  assert.equal(result.status,"ok");assert.equal(result.exact,true);assert.equal(f.para.scrolled,true);
++  assert.equal(f.doc.querySelectorAll("[data-bc-word-review-layer]").length,1);assert.deepEqual(serialize(f.doc.body),before);
++  f.adapter.clearHighlights();assert.equal(f.doc.querySelectorAll("[data-bc-word-review-layer]").length,0);assert.equal(f.events.size,0);assert.deepEqual(serialize(f.doc.body),before);
++});
++test("Ambiguous wording falls back to the source area; edits and detached sources fail safely",()=>{
++  const f=fixture();const report=f.adapter.scanWordContent(options);const selector=report.issues[0].selector;
++  assert.equal(f.adapter.locate([selector],{matchText:"utilize",sourceMatchIndex:999}).exact,false);
++  f.para.textContent="Changed wording";assert.equal(f.adapter.locate([selector]).status,"stale");assert.equal(f.doc.querySelectorAll("[data-bc-word-review-layer]").length,0);
++  const fresh=f.adapter.scanWordContent(options);f.para.remove();assert.equal(f.adapter.locate([fresh.issues[0].selector]).status,"stale");
++});
++test("A section can be selected from the first exposed H2 and passed back to the scanner",()=>{
++  const f=fixture();f.title.remove();f.para.remove();f.heading.remove();f.area.childNodes.unshift(f.heading);f.heading.parentNode=f.area;
++  const choices=f.adapter.listSections();assert.equal(choices.length,1);
++  const report=f.adapter.scanWordContent({...options,sectionSelector:choices[0].selector});
++  assert.equal(report.error,undefined);assert.match(f.scanOptions.sectionSelector,/^#bc-word-source-/);assert.match(report.settings.sectionSelector,/^bc-word:/);
++});
++test("Reinjection keeps source references; editor reload requires a rescan",()=>{
++  const f=fixture();const report=f.adapter.scanWordContent(options);const adapter=f.adapter;
++  vm.runInContext(source,f.context);assert.equal(f.context.BCWordOnlineAdapter,adapter);assert.equal(adapter.locate([report.issues[0].selector]).status,"ok");
++  const fresh=fixture();assert.equal(fresh.adapter.locate([report.issues[0].selector]).status,"stale");
++});
++test("Overlays stay outside the editor content and stale sources are skipped",()=>{
++  const f=fixture();const report=f.adapter.scanWordContent(options);const before=serialize(f.doc.body);
++  const result=f.adapter.showOverlay("headings",report.pageDetails.headings);assert.equal(result.status,"ok");assert.equal(result.count,2);assert.deepEqual(serialize(f.doc.body),before);
++  f.adapter.clearOverlays();assert.equal(f.doc.querySelectorAll("[data-bc-word-review-layer]").length,0);
++});
++test("Missing identity or readable content returns an actionable failure",()=>{
++  const f=fixture();assert.match(f.adapter.scanWordContent().error,/address/);f.area.remove();assert.match(f.adapter.scanWordContent(options).error,/readable document paragraphs/);
++});
++function panelContext(extra={}) {const ctx=vm.createContext({URL,...extra});for(const name of ["isWordOnlineTab","wordEditorFrame","scanWordOnlineTab","runWordAction","highlightSelector","cachedPageChanged"])vm.runInContext(shipped(name),ctx);return ctx;}
++test("Recognizes Word URL routes and rejects lookalike domains and known Excel documents",()=>{
++  const ctx=panelContext();for(const url of [options.pageUrlOverride,"https://bcgov.sharepoint.com/sites/test/_layouts/15/Doc.aspx?sourcedoc=one&file=Draft.docx","https://eur-word-edit.officeapps.live.com/editor","https://word.cloud.microsoft/"])assert.equal(ctx.isWordOnlineTab(url),true,url);
++  for(const url of ["https://bcgov.sharepoint.com.evil.invalid/:w:/file","https://bcgov.sharepoint.com/_layouts/15/Doc.aspx?file=Book.xlsx","https://example.com/report.docx","https://bcgov.sharepoint.com/sites/home"])assert.equal(ctx.isWordOnlineTab(url),false,url);
++});
++test("Word scanning passes real tab identity and targets the discovered editor frame",async()=>{
++  const calls=[];const report={settings:{wordOnline:{}}};
++  const ctx=panelContext({chrome:{tabs:{get:async()=>({url:options.pageUrlOverride,title:"Draft"})},scripting:{executeScript:async call=>{calls.push(call);return call.target.allFrames?[{frameId:17,result:{paragraphs:4}}]:call.files?[]:[{result:report}];}}}});
++  assert.equal(await ctx.scanWordOnlineTab(4,{}),report);assert.equal(calls[1].target.frameIds[0],17);assert.equal(calls[2].args[0].pageUrlOverride,options.pageUrlOverride);assert.equal(report.settings.wordOnline.frameId,17);
++});
++test("Locating a Word finding routes to the adapter and preserves the exact occurrence hint",async()=>{
++  const calls=[],messages=[];const ctx=panelContext({state:{activeReport:{page:{url:options.pageUrlOverride}}},currentReviewTab:async()=>({id:4,url:options.pageUrlOverride}),canonicalUrl:x=>x,showToast:x=>messages.push(x)});
++  ctx.runWordAction=async(...args)=>{calls.push(args);return {status:"ok"};};
++  await ctx.highlightSelector("bc-word:abc-1:2",true,false,null,null,{matchText:"utilize",wordMatchIndex:32});
++  assert.equal(calls[0][1],"locate");assert.equal(calls[0][2].finding.sourceMatchIndex,32);assert.equal(messages.length,0);
++});
++test("Cached Word reports detect content changes and failed reconnection",async()=>{
++  const report={page:{url:options.pageUrlOverride,instanceId:"42",wordSignature:"one"},settings:{wordOnline:{frameId:17}}};const tab={id:4,url:options.pageUrlOverride};
++  const ctx=panelContext({canonicalUrl:x=>x});ctx.runWordAction=async()=>({instanceId:"42",signature:"one"});assert.equal(await ctx.cachedPageChanged(tab,report),false);
++  ctx.runWordAction=async()=>({instanceId:"42",signature:"two"});assert.equal(await ctx.cachedPageChanged(tab,report),true);
++  ctx.runWordAction=async()=>{throw new Error("frame gone");};assert.equal(await ctx.cachedPageChanged(tab,report),true);
++});
++test("Multiple editor frames are rejected unless the report identifies the source frame",async()=>{
++  const ctx=panelContext({chrome:{scripting:{executeScript:async()=>[{frameId:17,result:{paragraphs:4}},{frameId:19,result:{paragraphs:5}}]}}});
++  await assert.rejects(ctx.wordEditorFrame(4),/More than one Word editor/);assert.equal((await ctx.wordEditorFrame(4,19)).frameId,19);
++});
++test("Document signature detects image alt edits and table header changes",()=>{
++  const f=fixture();const first=f.adapter.getState().signature;
++  f.image.setAttribute("alt","A different description");const second=f.adapter.getState().signature;assert.notEqual(first,second);
++  f.table.querySelector("th").setAttribute("scope","row");assert.notEqual(f.adapter.getState().signature,second);
++});
++test("Native empty table cells and header references survive extraction",()=>{
++  const f=fixture();const header=f.table.querySelector("th");header.id="task-header";
++  const cell=f.table.querySelector("td");cell.setAttribute("headers","task-header");cell.textContent="";
++  const extracted=f.adapter.extractWordContent();const target=extracted.document.querySelector("td");
++  assert.ok(target);assert.equal(extracted.document.getElementById(target.getAttribute("headers")).tagName,"TH");
++});
++test("Empty links stay empty, and named anchors do not become phantom hyperlinks",()=>{
++  const f=fixture();f.para.appendChild(el(f.doc,"a",{name:"bookmark"},""));f.para.appendChild(el(f.doc,"a",{href:""},"Empty destination"));
++  const doc=f.adapter.extractWordContent().document;
++  assert.equal(doc.querySelectorAll("a[href]").length,2);assert.equal(doc.querySelector("a[href='']").textContent,"Empty destination");
++});
++test("Match offsets are anchored to evidence, not guessed from a text-run index",()=>{
++  const f=fixture();const report=f.adapter.scanWordContent(options);
++  assert.equal(report.issues[0].wordMatchIndex,f.para.textContent.indexOf("utilize"));
++  // Untrusted raw offsets do not choose an arbitrary repeated occurrence.
++  assert.equal(f.adapter.locate([report.issues[0].selector],{matchText:"utilize",matchIndex:7}).exact,false);
++});
++test("Findings from later link checks retain identities across Word rescans",()=>{
++  const f=fixture();const first=f.adapter.scanWordContent(options),second=f.adapter.scanWordContent(options);
++  vm.runInContext(fs.readFileSync(path.join(root,"checker-core.js"),"utf8"),f.context);
++  f.context.editorSourceKey=()=>"";vm.runInContext(shipped("appendUniqueFinding"),f.context);
++  const make=report=>{const finding=f.context.BCWebStyleGuideChecker.createExternalFinding("broken-http-link",report.page.url,{selector:report.assets[0].selector,evidence:"Form returned 404"});f.context.appendUniqueFinding(report,finding);return finding;};
++  assert.equal(make(first).fingerprint,make(second).fingerprint);
++});
++test("Unavailable Word source properties ask for review instead of asserting missing settings",()=>{
++  const f=fixture();const scan=f.context.BCWebStyleGuideChecker.scanPage;
++  f.context.BCWebStyleGuideChecker.scanPage=(...args)=>{
++    const report=scan(...args);
++    report.issues.push({ruleId:"table-headers",selector:report.issues[0].selector,severity:"fix",automaticStatus:"open",evidence:"No headers exposed"});
++    report.totals["table-headers"]=1;
++    return report;
++  };
++  const report=f.adapter.scanWordContent(options);const finding=report.issues.find(issue=>issue.ruleId==="table-headers");
++  assert.equal(finding.severity,"review");assert.match(finding.suggestion,/Confirm/);assert.equal(report.severityCounts.fix,0);assert.equal(report.severityCounts.review,1);
++});
+--- a/word-online-adapter.js
++++ b/word-online-adapter.js
+@@ -1,135 +1,458 @@
+-
+-(() => {
++/* Interim Word browser support. No Office add-in or document writes required. */
++(function (global) {
+   "use strict";
+ 
+-  // Check whether we're inside Word for the web
++  const VERSION = "word-browser-1";
++  // Script injection happens before every action; retain live source references.
++  if (global.BCWordOnlineAdapter?.version === VERSION) return;
++  const snapshots = new Map();
++  let sequence = 0;
++  let highlightLayer = null;
++  let overlayLayer = null;
++  const PARAGRAPHS = "p.ParagraphTextContent";
++  const ROLES = { list: "ul", listitem: "li", table: "table", rowgroup: "tbody", row: "tr", cell: "td", columnheader: "th", rowheader: "th" };
++  const STRUCTURE = new Set("ul ol li table thead tbody tfoot tr td th caption blockquote figure figcaption".split(" "));
++  const INLINE = new Set("span a strong b em i u s strike del sub sup br code q cite small mark".split(" "));
++  const EXCLUDED_RULES = new Set([
++    "meta-description", "page-title-missing", "page-title-long", "page-title-punctuation",
++    "page-update-age", "page-update-overdue", "moved-page-notice", "document-language",
++    "main-landmark", "skip-link-target", "disclosure-state", "form-label",
++    "on-this-page-missing", "on-this-page-format", "on-this-page-links", "broken-anchor", "empty-fragment-link", "new-tab",
++    "contrast", "contrast-unverified", "broken-image", "table-supplemental", "table-right-column"
++  ]);
++  const WORD_REVIEW_RULES = {
++    "table-headers": ["Check table headers in Word", "Confirm that row or column headers are identified in Word. Apply the appropriate header settings if needed."],
++    "table-caption": ["Check the table caption in Word", "Confirm that this table has a clear, descriptive caption. Add one if needed."],
++    "image-alt-missing": ["Check image alt text in Word", "Open the image's alternative text settings in Word. Add a useful description, or mark the image decorative if appropriate."],
++    "image-alt-empty": ["Check whether the image is decorative", "Check the image's alternative text settings in Word. Confirm that it is decorative or provide a useful description."],
++    "linked-image-alt": ["Check the linked image description in Word", "Check the image's alternative text and link settings in Word. The description should explain the destination or action."]
++  };
++  const normalize = value => String(value || "").replace(/\s+/g, " ").trim();
++  const hash = value => {
++    let result = 2166136261;
++    for (const char of String(value)) result = Math.imul(result ^ char.charCodeAt(0), 16777619);
++    return (result >>> 0).toString(36);
++  };
++
+   function isWordOnlineEditor(doc = document) {
+-    return doc.location?.hostname === "cac-word-edit.officeapps.live.com";
+-  }
+-
+-  // Extract Word content and convert it to standard HTML
++    return /^(?:[a-z0-9-]+-)?word-(?:edit|view)\.officeapps\.live\.com$/i.test(doc.location?.hostname || "");
++  }
++
++  function styleOf(element) {
++    try { return element.ownerDocument.defaultView.getComputedStyle(element); } catch (_) { return {}; }
++  }
++
++  function exposed(element) {
++    if (element.closest("[hidden],[aria-hidden='true'],[data-bc-word-review-layer]")) return false;
++    for (let current = element; current && current.nodeType === 1; current = current.parentElement) {
++      const style = styleOf(current);
++      if (style.display === "none" || style.visibility === "hidden") return false;
++    }
++    return true;
++  }
++
++  function contentParagraphs(doc) {
++    const known = Array.from(doc.querySelectorAll(PARAGRAPHS));
++    // Native document markup is a reading-mode fallback. Never scan Word's ribbon.
++    const candidates = known.length ? known : Array.from(doc.querySelectorAll(
++      "[role='document'] p,[role='document'] h1,[role='document'] h2,[role='document'] h3,[role='document'] h4,[role='document'] h5,[role='document'] h6"
++    ));
++    return candidates.filter(exposed);
++  }
++
++  function headingLevel(element) {
++    if (/^H[1-6]$/.test(element.tagName)) return Number(element.tagName.slice(1));
++    let heading = element.matches("[role='heading']") ? element : element.closest("[role='heading']");
++    if (heading && heading !== element && heading.querySelectorAll(PARAGRAPHS).length !== 1) heading = null;
++    const level = Number(heading?.getAttribute("aria-level"));
++    return heading && Number.isInteger(level) && level >= 1 && level <= 6 ? level : 0;
++  }
++
++  function sourceSignature(element) {
++    const attributes = item => ["href", "src", "alt", "lang", "role", "aria-level", "aria-label", "style", "class", "rowspan", "colspan", "scope"]
++      .map(name => item.getAttribute(name) || "").join("|");
++    return hash([element.textContent, attributes(element), ...Array.from(element.querySelectorAll("a,img,[role='img'],[lang],[style],span,strong,b,em,i,u,s,del")).map(attributes)].join("\u001f"));
++  }
++
++  function contentRootFor(doc, paragraphs) {
++    if (!paragraphs.length) return doc.body;
++    let root = paragraphs[0];
++    while (root && !paragraphs.every(item => root.contains(item))) root = root.parentElement;
++    if (paragraphs.includes(root)) root = root.parentElement;
++    root ||= doc.body;
++    return root.closest("[role='document']") || root;
++  }
++
++  function currentSignature(doc = document) {
++    const paragraphs = contentParagraphs(doc);
++    return hash(paragraphs.map(element => {
++      const context = element.closest("li,[role='listitem'],td,th,[role='cell'],[role='columnheader'],[role='rowheader']");
++      return `${headingLevel(element)}|${sourceSignature(element)}|${context ? sourceSignature(context) : ""}`;
++    }).concat(Array.from(contentRootFor(doc, paragraphs).querySelectorAll("img,[role='img']"))
++      .filter(image => exposed(image) && !image.closest("button,[role='button'],[role='toolbar'],nav"))
++      .map(sourceSignature)).join("\u001e"));
++  }
++
+   function extractWordContent(sourceDoc = document) {
+-    if (!isWordOnlineEditor(sourceDoc)) {
+-      return null;
++    if (!isWordOnlineEditor(sourceDoc)) return null;
++    const paragraphs = contentParagraphs(sourceDoc);
++    if (!paragraphs.length) return null;
++    const doc = sourceDoc.implementation.createHTMLDocument("Word document");
++    doc.documentElement.lang = sourceDoc.documentElement.lang || "";
++    const main = doc.createElement("main");
++    doc.body.appendChild(main);
++    const contentRoot = contentRootFor(sourceDoc, paragraphs);
++
++    const paragraphSet = new Set(paragraphs);
++    const selected = new Set(paragraphs);
++    const images = Array.from(contentRoot.querySelectorAll("img,[role='img']")).filter(element =>
++      exposed(element) && !element.closest("button,[role='button'],[role='toolbar'],nav") &&
++      (contentRoot !== sourceDoc.body || paragraphs.some(p => p.contains(element)))
++    ).filter(element => !element.parentElement?.closest("[role='img']"));
++    images.forEach(element => selected.add(element));
++    const wanted = new Set();
++    for (const item of selected) {
++      for (let current = item; current; current = current.parentElement) {
++        wanted.add(current);
++        if (current === sourceDoc.body) break;
++      }
++      const table = item.closest("table,[role='table']");
++      if (table) for (const cell of table.querySelectorAll("caption,th,td,[role='cell'],[role='columnheader'],[role='rowheader']")) {
++        selected.add(cell);
++        for (let current = cell; current && current !== sourceDoc.body; current = current.parentElement) wanted.add(current);
++      }
+     }
+-
+-    const paragraphs = [
+-      ...sourceDoc.querySelectorAll("p.ParagraphTextContent")
+-    ];
+-
+-    if (!paragraphs.length) {
+-      return null;
++    const sources = [];
++    const bind = (target, original) => {
++      const index = sources.length;
++      target.id = `bc-word-source-${index}`;
++      sources.push({ original, signature: sourceSignature(original), text: normalize(original.textContent) });
++      return target;
++    };
++    // Whole-document findings refer to the document area, not an arbitrary paragraph.
++    bind(main, contentRoot);
++    const copyStyle = (original, target) => {
++      const style = styleOf(original);
++      // Deliberately omit Word's absolute positioning and application CSS.
++      for (const property of ["fontWeight", "fontStyle", "fontSize", "fontFamily", "textDecorationLine", "textAlign", "verticalAlign", "whiteSpace", "textTransform"]) {
++        if (style[property]) target.style[property] = style[property];
++      }
++      const lang = original.closest("[lang]")?.getAttribute("lang");
++      if (lang) target.lang = lang;
++      for (const name of ["aria-label", "title"]) if (original.hasAttribute(name)) target.setAttribute(name, original.getAttribute(name));
++    };
++    const safeHref = original => {
++      if (!original.hasAttribute("href")) return null;
++      const value = original.getAttribute("href");
++      if (!value) return "";
++      try {
++        const url = new URL(value, sourceDoc.baseURI);
++        return /^(?:https?:|mailto:|tel:)$/.test(url.protocol) ? (value.startsWith("#") ? value : url.href) : null;
++      } catch (_) { return null; }
++    };
++    const copy = (node, parent, inside = false) => {
++      if (node.nodeType === 3) {
++        if (inside) parent.appendChild(doc.createTextNode(node.nodeValue));
++        return;
++      }
++      if (node.nodeType !== 1 || (!inside && !wanted.has(node))) return;
++      if (node.matches("script,style,noscript,iframe,object,embed,input,button,textarea,select,svg,canvas,[data-bc-word-review-layer]")) return;
++      if (inside && !exposed(node)) return;
++      const originalTag = node.tagName.toLowerCase();
++      const role = node.getAttribute("role") || "";
++      const level = paragraphSet.has(node) ? headingLevel(node) : 0;
++      let tag = level ? `h${level}` : paragraphSet.has(node) ? "p" : ROLES[role] || originalTag;
++      const image = tag === "img" || role === "img";
++      const keep = image || STRUCTURE.has(tag) || (inside && INLINE.has(tag)) || paragraphSet.has(node);
++      if (!keep) {
++        Array.from(node.childNodes).forEach(child => copy(child, parent, inside || selected.has(node)));
++        return;
++      }
++      if (image) tag = "img";
++      const target = bind(doc.createElement(tag), node);
++      copyStyle(node, target);
++      if (tag === "a") {
++        const href = safeHref(node);
++        if (href !== null) target.setAttribute("href", href);
++        if (node.hasAttribute("target")) target.setAttribute("target", node.getAttribute("target"));
++      }
++      if (image) {
++        // Do not request document images again from the temporary scan frame.
++        target.src = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
++        if (node.hasAttribute("alt")) target.alt = node.getAttribute("alt");
++        else if (node.hasAttribute("aria-label")) target.alt = node.getAttribute("aria-label");
++        target.width = Math.max(2, Number(node.getAttribute("width")) || 32);
++        target.height = Math.max(2, Number(node.getAttribute("height")) || 32);
++      }
++      for (const name of ["rowspan", "colspan", "scope", "headers", "start", "type", "reversed"]) {
++        const value = node.getAttribute(name) ?? node.getAttribute(`aria-${name}`);
++        if (value !== null) target.setAttribute(name, value);
++      }
++      if (role === "columnheader") target.setAttribute("scope", "col");
++      if (role === "rowheader") target.setAttribute("scope", "row");
++      parent.appendChild(target);
++      if (image) return;
++      let childParent = target;
++      // Word frequently expresses emphasis through styled spans, not b/em tags.
++      const style = styleOf(node), parentStyle = node.parentElement ? styleOf(node.parentElement) : {};
++      const bold = value => value === "bold" || Number(value) >= 600;
++      const wrappers = [];
++      if (!level && !node.closest("[role='heading'],h1,h2,h3,h4,h5,h6")) {
++        if (!/^(?:strong|b|th)$/.test(tag) && bold(style.fontWeight) && !bold(parentStyle.fontWeight)) wrappers.push("strong");
++        if (!/^(?:em|i)$/.test(tag) && style.fontStyle === "italic" && parentStyle.fontStyle !== "italic") wrappers.push("em");
++      }
++      if (tag !== "u" && !node.closest("a") && /underline/.test(style.textDecorationLine || "") && !/underline/.test(parentStyle.textDecorationLine || "")) wrappers.push("u");
++      if (!/^(?:s|strike|del)$/.test(tag) && /line-through/.test(style.textDecorationLine || "") && !/line-through/.test(parentStyle.textDecorationLine || "")) wrappers.push("s");
++      for (const wrapper of wrappers) {
++        const element = bind(doc.createElement(wrapper), node);
++        childParent.appendChild(element);
++        childParent = element;
++      }
++      Array.from(node.childNodes).forEach(child => copy(child, childParent, inside || selected.has(node) || tag === "caption"));
++    };
++    Array.from(sourceDoc.body.childNodes).forEach(child => copy(child, main));
++    for (const cell of doc.querySelectorAll("[headers]")) {
++      cell.setAttribute("headers", cell.getAttribute("headers").split(/\s+/).map(id => {
++        const index = sources.findIndex(item => item.original.id === id);
++        return index >= 0 ? `bc-word-source-${index}` : id;
++      }).join(" "));
+     }
+-
+-    const normalizedDoc =
+-      sourceDoc.implementation.createHTMLDocument("Word document");
+-
+-    const main = normalizedDoc.createElement("main");
+-
+-    paragraphs.forEach(original => {
+-      const level = Number(original.getAttribute("aria-level"));
+-
+-      const isHeading =
+-        original.getAttribute("role") === "heading" &&
+-        Number.isInteger(level) &&
+-        level >= 1 &&
+-        level <= 6;
+-
+-      const element = normalizedDoc.createElement(
+-        isHeading ? `h${level}` : "p"
+-      );
+-
+-      // Preserve text and hyperlinks
+-      original.childNodes.forEach(node => {
+-        element.appendChild(
+-          normalizedDoc.importNode(node, true)
+-        );
+-      });
+-
+-      main.appendChild(element);
+-    });
+-
+-    normalizedDoc.body.appendChild(main);
+-
+     return {
+-      document: normalizedDoc,
+-      paragraphCount: paragraphs.length,
+-      headingCount: main.querySelectorAll(
+-        "h1,h2,h3,h4,h5,h6"
+-      ).length,
+-      linkCount: main.querySelectorAll("a[href]").length
+-    };
+-  }
+-  
+-  // Run the existing checker against normalized Word content
++      document: doc, sources, paragraphCount: paragraphs.length,
++      headingCount: main.querySelectorAll("h1,h2,h3,h4,h5,h6").length,
++      linkCount: main.querySelectorAll("a[href]").length,
++      signature: currentSignature(sourceDoc)
++    };
++  }
++
+   function scanWordContent(options = {}) {
+     const extracted = extractWordContent();
+-
+-    if (!extracted) {
+-      return { error: "No Word document content found." };
+-    }
+-
+-    const checker = globalThis.BCWebStyleGuideChecker;
+-
+-    if (!checker?.scanPage) {
+-      return { error: "Style checker is not loaded." };
+-    }
+-
+-    // The checker needs an attached document with a window
++    if (!extracted) return { error: "Word has not exposed readable document paragraphs. Wait for the document to load, or switch to editing view, and try again." };
++    const checker = global.BCWebStyleGuideChecker;
++    if (!checker?.scanPage) return { error: "Style checker is not loaded." };
++    if (!/^https?:\/\//i.test(options.pageUrlOverride || "")) return { error: "The Word document address is missing. Start the scan again from its browser tab." };
++    const scanId = `${Date.now().toString(36)}-${++sequence}`;
+     const frame = document.createElement("iframe");
+-    frame.style.cssText =
+-      "position:fixed;left:-10000px;top:0;" +
+-      "width:800px;height:600px;border:0;";
+-
+-    document.body.appendChild(frame);
+-
++    frame.setAttribute("aria-hidden", "true");
++    frame.setAttribute("sandbox", "allow-same-origin");
++    frame.style.cssText = "position:fixed;left:-10000px;top:0;width:800px;height:600px;border:0;pointer-events:none;";
++    document.documentElement.appendChild(frame);
+     try {
+       const scanDoc = frame.contentDocument;
+-
+-      if (!scanDoc) {
+-        return { error: "Could not create the scan document." };
+-      }
+-
+-      const content = scanDoc.importNode(
+-        extracted.document.querySelector("main"),
+-        true
+-      );
+-
+-      scanDoc.body.appendChild(content);
+-
+-      
++      if (!scanDoc) return { error: "Could not create the scan document." };
++      scanDoc.documentElement.lang = extracted.document.documentElement.lang;
++      // The browser tab title is a filename/interface label, not authored prose.
++      scanDoc.title = "";
++      scanDoc.body.appendChild(scanDoc.importNode(extracted.document.querySelector("main"), true));
++      const wantedSection = options.sectionSelector;
++      let sectionSelector = "";
++      if (wantedSection) {
++        // Section choices come from the same adapter, never from SharePoint UI.
++        const source = resolveSource(wantedSection);
++        const index = source && extracted.sources.findIndex((item, index) => item.original === source.original && /^H[1-6]$/.test(scanDoc.getElementById(`bc-word-source-${index}`)?.tagName || ""));
++        if (!source || index < 0 || !/^H[1-6]$/.test(scanDoc.getElementById(`bc-word-source-${index}`)?.tagName || "")) {
++          return { error: "The selected Word section changed. Choose the section again." };
++        }
++        sectionSelector = `#bc-word-source-${index}`;
++      }
+       const report = checker.scanPage(scanDoc, {
+-        ...options,
+-        scope: "content"
++        ...options, scope: "content", profile: "standard", canControlColour: false,
++        contentRootSelector: "main", sectionSelector, exclusions: [], reviewStateCandidates: []
+       });
+-
+-      // Exclude checks that only apply to published webpages
+-      const excludedRules = new Set([
+-        "meta-description",
+-        "document-language",
+-        "main-landmark",
+-        "skip-link-target",
+-        "on-this-page-missing",
+-        "on-this-page-links",
+-        "broken-anchor"
+-      ]);
+-
+-      report.issues = (report.issues || []).filter(
+-        issue => !excludedRules.has(issue.ruleId)
+-      );
+-
++      snapshots.set(scanId, { sources: extracted.sources, signature: extracted.signature });
++      while (snapshots.size > 4) snapshots.delete(snapshots.keys().next().value);
++      const mapSelector = selector => {
++        if (!selector) return "";
++        let element;
++        try { element = scanDoc.querySelector(selector); } catch (_) { return ""; }
++        const sourceId = element?.closest("[id^='bc-word-source-']")?.id;
++        const index = sourceId ? Number(sourceId.replace("bc-word-source-", "")) : -1;
++        return index >= 0 && extracted.sources[index] ? `bc-word:${scanId}:${index}` : "";
++      };
++      const mapItem = item => {
++        if (!item || typeof item !== "object") return;
++        if (typeof item.selector === "string") {
++          // Core match indexes can be relative to a text run or a paragraph.
++          // Anchor the evidence in the mapped source before trusting an offset.
++          let element;
++          try { element = scanDoc.querySelector(item.selector); } catch (_) {}
++          const text = normalize(element?.textContent);
++          const match = String(item.matchText || item.flaggedToken || "");
++          let evidence = String(item.evidence || "");
++          let index = item.evidenceMatchIndex;
++          if (evidence.startsWith("…")) { evidence = evidence.slice(1); index -= 1; }
++          if (evidence.endsWith("…")) evidence = evidence.slice(0, -1);
++          const start = evidence ? text.indexOf(evidence) : -1;
++          if (match && Number.isInteger(index) && index >= 0 && start >= 0 && start === text.lastIndexOf(evidence) && text.slice(start + index, start + index + match.length) === match) {
++            item.wordMatchIndex = start + index;
++          }
++          item.wordStableSelector = item.selector;
++          item.selector = mapSelector(item.selector);
++          const source = resolveSource(item.selector);
++          if (!source || source.text !== text) delete item.wordMatchIndex;
++        }
++        if (Array.isArray(item.selectors)) item.selectors = item.selectors.map(mapSelector).filter(Boolean);
++        if (Array.isArray(item.diagnosticItems)) item.diagnosticItems.forEach(mapItem);
++      };
++      report.issues = report.issues.filter(issue => !EXCLUDED_RULES.has(issue.ruleId));
++      report.issues.forEach(issue => {
++        const review = WORD_REVIEW_RULES[issue.ruleId] || (issue.ruleId === "h1-count" && /No H1/.test(issue.evidence) ? ["Check the document heading styles", "Confirm that the draft has a main heading using the appropriate heading style in Word."] : null);
++        if (review) {
++          issue.severity = "review";
++          issue.responsibility = "Editorial review";
++          issue.title = review[0];
++          issue.why = "The markup exposed by Word does not confirm the corresponding setting in the document. Check it in Word before making a change.";
++          issue.suggestion = review[1];
++        }
++        mapItem(issue);
++      });
++      report.assets.forEach(mapItem);
++      for (const key of ["headings", "links", "images"]) (report.pageDetails[key] || []).forEach(item => {
++        mapItem(item);
++        if (key === "images") {
++          const source = resolveSource(item.selector);
++          item.src = source?.original.getAttribute("src") || "[Image source not exposed by Word]";
++        }
++      });
++      for (const ruleId of EXCLUDED_RULES) delete report.totals[ruleId];
++      report.severityCounts = { fix: 0, check: 0, review: 0 };
++      report.issues.filter(issue => issue.automaticStatus === "open").forEach(issue => { report.severityCounts[issue.severity] += issue.occurrenceCount || 1; });
++      report.findingLimits.truncatedRules = report.findingLimits.truncatedRules.filter(item => !EXCLUDED_RULES.has(item.ruleId));
++      report.findingLimits.truncatedRules.forEach(item => { if (WORD_REVIEW_RULES[item.ruleId]) item.severity = "review"; });
++      report.findingLimits.complete = report.findingLimits.truncatedRules.length === 0;
++      report.page.title = options.wordTitle || report.page.title;
++      report.page.instanceId = String(document.defaultView.performance.timeOrigin || "");
++      report.page.wordSignature = extracted.signature;
++      report.settings.sectionSelector = sectionSelector ? mapSelector(sectionSelector) : "";
++      report.settings.rootSelector = "Word document content";
++      report.settings.profileLabel = "Word in browser";
++      report.settings.wordOnline = { scanId, paragraphCount: extracted.paragraphCount, coverage: "exposed-content" };
++      report.settings.unsupportedChecks = ["Published-page metadata and navigation", "Colour contrast", "Word bookmark destinations", "Saved excluded areas", "Complete-file coverage"];
++      report.pageDetails.metadata = { unavailable: true, reason: "Published-page metadata is not checked in Word." };
++      report.manualChecks = report.manualChecks.filter(item => !["Mobile use", "Colour contrast in other states", "Site-wide uniqueness"].includes(item.title));
++      report.notes = `Word browser review: ${extracted.paragraphCount} exposed paragraphs. Whole-file coverage is unverified. Metadata, colour contrast, bookmarks and saved excluded areas are not checked.`;
+       return report;
+-
+-    } finally {
+-      frame.remove();
++    } finally { frame.remove(); }
++  }
++
++  function resolveSource(selector) {
++    const match = /^bc-word:([a-z0-9-]+):(\d+)$/.exec(String(selector || ""));
++    if (!match) return null;
++    const item = snapshots.get(match[1])?.sources[Number(match[2])];
++    return item?.original?.isConnected && item.original.ownerDocument === document && exposed(item.original) && sourceSignature(item.original) === item.signature ? item : null;
++  }
++
++  function textRange(item, finding) {
++    const match = String(finding?.matchText || finding?.flaggedToken || "");
++    if (!match) return null;
++    const walker = document.createTreeWalker(item.original, 4);
++    const positions = [];
++    let text = "", node;
++    while ((node = walker.nextNode())) {
++      if (!exposed(node.parentElement) || node.parentElement.closest("script,style,noscript")) continue;
++      for (let offset = 0; offset < node.nodeValue.length; offset++) {
++        const char = node.nodeValue[offset];
++        if (/\s/.test(char)) {
++          if (!text || text.endsWith(" ")) continue;
++          text += " ";
++        } else text += char;
++        positions.push({ node, offset });
++      }
+     }
+-  }
+-
+-  // Make these functions available to the extension
+-  globalThis.BCWordOnlineAdapter = {
+-    isWordOnlineEditor,
+-    extractWordContent,
+-    scanWordContent
++    text = text.trimEnd();
++    let start = Number.isInteger(finding.sourceMatchIndex) && text.slice(finding.sourceMatchIndex, finding.sourceMatchIndex + match.length) === match ? finding.sourceMatchIndex : -1;
++    if (start < 0 && text.indexOf(match) === text.lastIndexOf(match)) start = text.indexOf(match);
++    if (start < 0 || !positions[start] || !positions[start + match.length - 1]) return null;
++    const range = document.createRange();
++    range.setStart(positions[start].node, positions[start].offset);
++    const end = positions[start + match.length - 1];
++    range.setEnd(end.node, end.offset + 1);
++    return range;
++  }
++
++  function removeLayer(layer) { if (layer) layer.cleanup(); }
++  function clearHighlights() { removeLayer(highlightLayer); highlightLayer = null; }
++  function clearOverlays() { removeLayer(overlayLayer); overlayLayer = null; }
++
++  function drawLayer(entries, type) {
++    const host = document.createElement("div");
++    host.setAttribute("data-bc-word-review-layer", type);
++    host.setAttribute("aria-hidden", "true");
++    host.setAttribute("contenteditable", "false");
++    host.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647;";
++    const shadow = host.attachShadow({ mode: "closed" });
++    document.documentElement.appendChild(host);
++    let pending = 0;
++    const draw = () => {
++      pending = 0;
++      shadow.replaceChildren();
++      // Stop at a bounded number of boxes even on very large documents.
++      let count = 0;
++      for (const entry of entries) {
++        if (sourceSignature(entry.item.original) !== entry.item.signature || !entry.item.original.isConnected) continue;
++        const boxes = entry.range ? Array.from(entry.range.getClientRects()) : [entry.item.original.getBoundingClientRect()];
++        for (const box of boxes) {
++          if (box.width < 1 || box.height < 1 || box.bottom < 0 || box.top > global.innerHeight || box.right < 0 || box.left > global.innerWidth) continue;
++          if (count++ >= 500) break;
++          const mark = document.createElement("div");
++          Object.assign(mark.style, { position: "fixed", left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, boxSizing: "border-box", border: "3px solid #fcba19", background: type === "highlight" ? "rgba(252,186,25,.18)" : "transparent", pointerEvents: "none" });
++          if (entry.label) {
++            const label = document.createElement("span");
++            label.textContent = entry.label;
++            Object.assign(label.style, { position: "absolute", left: "0", top: "0", maxWidth: "min(70vw,600px)", color: "#fff", background: "#013366", padding: "2px 5px", font: "bold 12px/1.3 Arial,sans-serif", overflowWrap: "anywhere" });
++            mark.appendChild(label);
++          }
++          shadow.appendChild(mark);
++        }
++      }
++    };
++    const schedule = () => { if (!pending) pending = global.requestAnimationFrame(draw); };
++    global.addEventListener("scroll", schedule, true);
++    global.addEventListener("resize", schedule);
++    const observer = typeof MutationObserver === "function" ? new MutationObserver(schedule) : null;
++    observer?.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true });
++    draw();
++    return { cleanup() { if (pending) global.cancelAnimationFrame(pending); observer?.disconnect(); global.removeEventListener("scroll", schedule, true); global.removeEventListener("resize", schedule); host.remove(); } };
++  }
++
++  function locate(selectors, finding = null) {
++    clearHighlights();
++    const items = selectors.map(resolveSource);
++    if (!items.length || items.some(item => !item)) return { status: "stale" };
++    // Scrolling changes the view, never the editor selection or document contents.
++    items[0].original.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" });
++    const entries = items.map(item => ({ item, range: items.length === 1 ? textRange(item, finding) : null }));
++    highlightLayer = drawLayer(entries, "highlight");
++    return { status: "ok", exact: Boolean(entries[0].range) };
++  }
++
++  function showOverlay(mode, items) {
++    clearOverlays();
++    const entries = items.map(item => {
++      const source = resolveSource(item.selector);
++      if (!source) return null;
++      const label = mode === "headings" ? `H${item.level}` : mode === "alts" ? (item.altState === "missing" ? "Alt text not exposed" : `Alt: ${item.alt || "[empty]"}`) : item.href;
++      return { item: source, label };
++    }).filter(Boolean);
++    if (!entries.length) return { status: items.length ? "stale" : "empty" };
++    overlayLayer = drawLayer(entries, "overlay");
++    return { status: "ok", count: entries.length, skipped: items.length - entries.length };
++  }
++
++  function listSections() {
++    const extracted = extractWordContent();
++    if (!extracted) return { error: "No readable Word content is available." };
++    const id = `${Date.now().toString(36)}-${++sequence}`;
++    snapshots.set(id, { sources: extracted.sources, signature: extracted.signature });
++    while (snapshots.size > 4) snapshots.delete(snapshots.keys().next().value);
++    return Array.from(extracted.document.querySelectorAll("h2,h3,h4")).map(heading => ({ selector: `bc-word:${id}:${Number(heading.id.replace("bc-word-source-", ""))}`, level: heading.tagName, text: normalize(heading.textContent) || "[No heading text]" }));
++  }
++
++  global.BCWordOnlineAdapter = {
++    version: VERSION, isWordOnlineEditor, extractWordContent, scanWordContent,
++    locate, clearHighlights, clearOverlays, showOverlay, listSections,
++    getState: () => ({ instanceId: String(document.defaultView.performance.timeOrigin || ""), signature: currentSignature() }),
++    // Pure helpers support fixtures without a signed-in Office session.
++    helpers: { headingLevel, currentSignature, sourceSignature, textRange }
+   };
+-})();
+-
++})(globalThis);

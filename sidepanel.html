@@ -98,7 +98,7 @@
           </div>
           <p id="scope-note" class="hint"></p>
 
-          <div class="section-scan-control">
+          <div id="section-scan-control" class="section-scan-control">
             <div><strong>Specific section</strong><small id="section-scope-label">All editable content</small></div>
             <div class="inline-actions"><button id="choose-section-button" class="button secondary compact" type="button">Choose section</button><button id="clear-section-button" class="text-button" type="button" hidden>Clear</button></div>
           </div>
@@ -114,15 +114,18 @@
         <section id="current-loading" class="state-panel" hidden aria-live="polite">
           <span class="spinner" aria-hidden="true"></span>
           <strong>Checking the page</strong>
-          <span>Checking against the B.C. Web Style Guide.</span>
+          <span id="current-loading-message">Checking against the B.C. Web Style Guide.</span>
+          <button id="cancel-word-scan" class="button secondary" type="button" hidden>Cancel Word scan</button>
         </section>
 
         <section id="current-error" class="state-panel error" hidden role="alert">
           <h1>Couldn’t check this page</h1>
           <p id="current-error-message"></p>
+          <button id="word-error-page-details" class="text-button" type="button" hidden>Page details</button>
         </section>
 
         <section id="current-results" hidden>
+          <p id="word-review-notice" class="detail-help" role="status" hidden></p>
           <div class="review-shell">
             <div class="review-sticky">
               <div class="review-tabs" role="tablist" aria-label="Current page views">
@@ -190,7 +193,7 @@
               </nav>
             </section>
 
-            <section id="page-details-panel" class="review-panel details-panel" role="tabpanel" aria-labelledby="details-review-tab" hidden>
+            <section id="page-details-panel" class="review-panel details-panel" tabindex="-1" role="tabpanel" aria-labelledby="details-review-tab" hidden>
               <div id="page-scan-coverage" class="page-scan-coverage">
                 <p id="optional-exclusions-summary" class="detail-help" hidden></p>
                 <div id="exclusion-report-summary"><button id="manage-report-exclusions" class="text-button" type="button">Excluded areas (0)</button></div>
@@ -202,6 +205,9 @@
                 <p>These checks need your judgement.</p>
                 <div id="manual-checks"></div>
               </details>
+              <div id="word-troubleshooting" hidden>
+                <button id="copy-word-details" class="text-button" type="button">Copy Word details</button>
+              </div>
             </section>
 
           </div>
@@ -523,8 +529,11 @@
           <li>Published web pages</li>
           <li>Draft or unpublished web pages</li>
           <li>Web pages that require you to sign in</li>
+          <li>Draft web content in supported Word browser documents</li>
         </ul>
         <p><strong>Do not</strong> scan repositories, databases or other systems mainly used to store or manage <a href="https://www2.gov.bc.ca/gov/content?id=45F56451625849E49141D4AF85D8EEC2" target="_blank" rel="noopener noreferrer">personal information</a>.</p>
+
+        <p>Word browser reviews also need access to Microsoft's Office editor frames at officeapps.live.com. This access is requested when you choose to scan a Word document.</p>
 
         <h3>What stays on your device</h3>
         <p>Page analysis happens locally in your browser. Page content, findings and reports are not sent to external analysis or AI services.</p>

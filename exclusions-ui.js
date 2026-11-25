@@ -46,7 +46,7 @@ function renderExclusionSettings() {
   const url = state.activeTab && state.activeTab.url || "";
   elements["excluded-areas-data-count"].textContent = `${(state.exclusions || []).length} saved`;
   elements["clear-excluded-areas"].disabled = !(state.exclusions || []).length;
-  const enabled = !isCmsLiteEditorUrl(url) && elements["exclude-areas"].checked;
+  const enabled = !isCmsLiteEditorUrl(url) && !isWordOnlineTab(url) && elements["exclude-areas"].checked;
   elements["exclusion-scan-options"].hidden = !enabled;
   elements["exclude-areas"].setAttribute("aria-expanded", String(enabled));
   elements["exclusion-settings-areas"].innerHTML = "";
@@ -115,6 +115,7 @@ function renderExclusionsList() {
 }
 
 async function openExclusionsDialog() {
+  if (isWordOnlineTab(state.activeTab?.url || "")) { showToast("Saved excluded areas are not available for Word browser reviews."); return; }
   if (elements["more-dialog"].open) elements["more-dialog"].close();
   elements["exclusions-status"].textContent = "";
   exclusionReviewTab = await currentReviewTab().catch(() => null);
