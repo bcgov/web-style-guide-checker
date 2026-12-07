@@ -109,8 +109,8 @@
     "email-link-text": ["Links", "fix", "Use the email address as link text", "The guide says an email link should display the email address.", "Use the full email address as the linked text.", "links"],
     "email-link-destination": ["Links", "review", "Check the email destination", "The checker could not read the email destination because it contains invalid encoding or control characters.", "Check the link settings and enter the intended email address again.", "links"],
     "email-link-missing": ["Links", "fix", "Link the email address", "This email address is inside a link element that has no destination.", "Add a mailto link for the displayed address, or remove the empty link markup if the address should not be linked.", "links"],
-    "phone-unlinked": ["Links", "fix", "Link the phone number", "Phone numbers should be clickable.", "Wrap the number in a tel link using international dialling format.", "links"],
-    "phone-link-format": ["Links", "fix", "Fix the phone link", "Telephone links should use international dialling format.", "Use a value such as tel:+1-250-555-0123.", "links"],
+    "phone-unlinked": ["Links", "fix", "Link the phone number", "Phone numbers should be clickable.", "Select the phone number and add a link using a tel: URL in international dialling format, such as tel:+1-250-555-0123.", "links"],
+    "phone-link-format": ["Links", "fix", "Fix the phone link", "Telephone links should use international dialling format.", "Edit the phone number link and update its URL to use international dialling format, such as tel:+1-250-555-0123.", "links"],
     "file-link-label": ["Links", "fix", "Add the file type and size", "Document link text should tell people the file type and size before they open it.", "Add ([file type], [file size]) to the link text. Use KB or MB for the size.", "links"],
     "file-link-label-outside": ["Links", "fix", "Move the file details into the link", "The file details are beside the link. Include them in the link text.", "Move the file type and size into the link text.", "links"],
     "file-link-type": ["Links", "fix", "Add the file type", "The link already includes a file size, but people also need to know the file type before opening the document.", "Add the file type before the size: ([file type], [file size]).", "links"],
@@ -3862,6 +3862,13 @@
       const evidenceSource = meta.contextText || evidence || (element && reviewText(element)) || "";
       const matchedEvidence = excerptAroundMatch(evidenceSource, meta.matchIndex, matchText);
       const evidencePrefix = meta.evidencePrefix || "";
+      const phoneNumber = String(evidence || "").match(/(?:\+?1[-. (]*)?\d{3}[-. )]+\d{3}[-. ]+\d{4}/)?.[0] || "";
+      const phoneDigits = phoneNumber.replace(/\D/g, "");
+      const phoneUrl = phoneDigits.length === 10
+        ? `tel:+1-${phoneDigits.slice(0, 3)}-${phoneDigits.slice(3, 6)}-${phoneDigits.slice(6)}`
+        : phoneDigits.length === 11 && phoneDigits.startsWith("1")
+          ? `tel:+1-${phoneDigits.slice(1, 4)}-${phoneDigits.slice(4, 7)}-${phoneDigits.slice(7)}`
+          : "";
       const finding = {
         id: ruleId + "-" + totals[ruleId],
         ruleId,
@@ -3870,7 +3877,15 @@
         responsibility: responsibilityFor(ruleId, rule),
         title: rule[2],
         why: rule[3],
-        suggestion: detail || rule[4],
+        suggestion: phoneUrl && ruleId === "phone-unlinked"
+          ? profile === "cms-lite" && editorRegion !== null
+            ? `Select the phone number and choose the Link button. Set Protocol to Other and enter this URL: ${phoneUrl}.`
+            : `Select the phone number and add a link using this URL: ${phoneUrl}.`
+          : phoneUrl && ruleId === "phone-link-format"
+            ? profile === "cms-lite" && editorRegion !== null
+              ? `Select the linked phone number and open the Link settings. Set Protocol to Other and enter this URL: ${phoneUrl}.`
+              : `Update the phone number link to use this URL: ${phoneUrl}.`
+            : detail || rule[4],
         evidence: evidencePrefix + matchedEvidence.text,
         evidenceLines: Array.isArray(meta.evidenceLines)
           ? meta.evidenceLines.map(line => String(line || "")).filter(Boolean)
@@ -5055,14 +5070,16 @@
     Array.from(root.querySelectorAll("a[href]")).filter(link => inBaseScanArea(link) && excludedFromReview(link) && !excludedLinkCheck(link))
       .forEach(link => checkInPageLink(link, accessibleName(link) || "[No link text]", true));
 
-    textNodes(root, inScanArea).forEach(node => {
-      const phoneMatches = node.nodeValue.match(/(?:\+?1[-. (]*)?\d{3}[-. )]+\d{3}[-. ]+\d{4}/g) || [];
-      phoneMatches.forEach(phone => {
-        if (!node.parentElement.closest("a[href^='tel:']")) add("phone-unlinked", node.parentElement, phone);
-        const display = normalizeSpace(phone).replace(/^\+1-/, "1-");
-        if (!/^(?:1-)?\d{3}-\d{3}-\d{4}$/.test(display)) add("phone-display-format", node.parentElement, phone);
+      textNodes(root, inScanArea).forEach(node => {
+        const phoneMatches = node.nodeValue.match(/(?:\+?1[-. (]*)?\d{3}[-. )]+\d{3}[-. ]+\d{4}/g) || [];
+        phoneMatches.forEach(phone => {
+          if (!node.parentElement.closest("a[href^='tel:' i], a[href^='sms:' i]")) {
+            add("phone-unlinked", node.parentElement, phone);
+          }
+          const display = normalizeSpace(phone).replace(/^\+1-/, "1-");
+          if (!/^(?:1-)?\d{3}-\d{3}-\d{4}$/.test(display)) add("phone-display-format", node.parentElement, phone);
+        });
       });
-    });
 
     const lists = Array.from(root.querySelectorAll("ul,ol")).filter(inScanArea).filter(isMeaningfulList);
     const listIntroductionParagraphs = new WeakSet();
