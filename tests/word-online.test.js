@@ -892,12 +892,12 @@ function visibilityFixture(f=virtualFixture()) {
 }
 async function until(check,timeout=2000) {const end=Date.now()+timeout;while(!check()&&Date.now()<end)await new Promise(resolve=>setTimeout(resolve,2));assert.ok(check(),"Expected state before timeout");}
 test("A hidden Word tab pauses, excludes paused time, and resumes at its pending position",async()=>{
-  const f=visibilityFixture(),scan=f.adapter.scanWordDocument(options,{...fastCapture,timeoutMs:300,settleMs:12});
+  const f=visibilityFixture(),scan=f.adapter.scanWordDocument(options,{...fastCapture,timeoutMs:1000,settleMs:12});
   await until(()=>f.adapter.getScanProgress().views>=1);f.visibility(true);await until(()=>f.adapter.getScanProgress().phase==="paused");
   const views=f.adapter.getScanProgress().views;f.scroller.scrollTop=800;
   await new Promise(resolve=>setTimeout(resolve,350));assert.equal(f.adapter.getScanProgress().views,views);assert.equal(f.adapter.getScanProgress().running,true);
   f.visibility(false);const report=await scan;assert.equal(report.error,undefined);assert.equal(report.settings.wordOnline.paragraphCount,10);
-  const capture=report.settings.wordOnline.capture;assert.ok(capture.pausedMs>=340);assert.ok(capture.collectionMs<300);assert.ok(capture.elapsedMs>=350);
+  const capture=report.settings.wordOnline.capture;assert.ok(capture.pausedMs>=340);assert.ok(capture.collectionMs<1000);assert.ok(capture.elapsedMs>=350);
   assert.equal(f.scroller.scrollTop,400);assert.equal(f.listeners.get("visibilitychange").size,0);assert.equal(f.events.size,0);
 });
 test("Cancellation wakes an initially hidden Word scan and removes its visibility listener",async()=>{

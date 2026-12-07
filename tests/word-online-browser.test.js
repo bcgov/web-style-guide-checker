@@ -43,7 +43,17 @@ catch(error) { if(strict) throw error; console.log("Word browser tests skipped: 
     assert.equal(result.report.pageDetails.counts.tables,1);
     assert.equal(result.report.pageDetails.images.length,1);
     assert.equal(result.report.pageDetails.links.length,1);
-    for(const rule of ["meta-description","on-this-page-missing","broken-image","contrast","contrast-unverified"]) assert.equal(result.report.issues.some(issue=>issue.ruleId===rule),false,rule);
+    // Published-page-only checks should not run in Word.
+    for (const rule of ["meta-description", "broken-image", "contrast", "contrast-unverified"]) {
+      assert.equal(result.report.issues.some(issue => issue.ruleId === rule), false, rule);
+    }
+
+    // Word drafts can receive On this page guidance.
+    assert.equal(
+      result.report.issues.some(issue => issue.ruleId === "on-this-page-missing"),
+      true,
+      "Expected On this page guidance for this Word document"
+    );
     assert.equal(result.located.status,"ok");assert.equal(result.located.exact,true);
     assert.equal(result.unchanged,true);assert.equal(result.overlay.status,"ok");assert.equal(result.afterClearLayers,0);
     assert.ok(result.sectionReport.settings.sectionSelector.startsWith("bc-word:"));assert.equal(result.sectionReport.settings.sectionLabel,"Before you apply");
