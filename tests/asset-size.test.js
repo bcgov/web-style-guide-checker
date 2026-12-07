@@ -234,6 +234,8 @@ test("The normal scan path returns the enriched original finding", async () => {
   const { context } = environment(response(296 * 1024));
   const { report } = fixture(context);
   context.injectScanner = async () => report;
+  context.chrome = { tabs: { get: async () => ({ url: report.page.url }) } };
+  vm.runInContext(shippedFunction("isWordOnlineTab"), context);
   const scanned = await context.scanTab(10, {});
   assert.equal(scanned, report);
   assert.equal(scanned.issues[0].suggestion, "Add (PDF, 296KB) to the link text.");

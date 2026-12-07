@@ -52,7 +52,7 @@ assert.equal(lifecycle.validatePolicy(policy({ downloadUrl: "https://example.com
 assert.equal(lifecycle.validatePolicy(policy({ latestVersion: "1.3.4", minimumSupportedVersion: "99.0.0" })), null);
 assert.equal(lifecycle.validatePolicy(policy({ blockedVersions: ["1.3.2", "not-a-version"] })), null);
 
-assert.equal(manifest.version, "1.3.3");
+assert.equal(manifest.version, "1.3.17");
 
 const publishedPolicy = JSON.parse(fs.readFileSync(path.join(root, "preview-status.json"), "utf8"));
 const formerBuild = lifecycle.evaluatePolicy(publishedPolicy, "1.3.1", "2026-09-03");

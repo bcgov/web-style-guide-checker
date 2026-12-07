@@ -4,15 +4,17 @@
 [![Tests](https://github.com/bcgov/web-style-guide-checker/actions/workflows/tests.yml/badge.svg)](https://github.com/bcgov/web-style-guide-checker/actions/workflows/tests.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 
-The B.C. Web Style Guide Checker is a Chrome and Microsoft Edge extension that reviews webpages against selected requirements and recommendations in the B.C. Web Style Guide.
+The B.C. Web Style Guide Checker is a Chrome and Microsoft Edge extension for reviewing webpages and Word documents in a browser against selected requirements and recommendations in the B.C. Web Style Guide.
 
-Version 1.3.3 combines security and data-retention controls with conservative structural, readability and proofreading checks. It is designed to improve useful coverage without turning contextual editorial judgement into automatic fixes.
+See the [Word browser guide](WORD-BROWSER-TESTING.md) for document review instructions, supported checks and limitations.
+
+The checker uses fixed rules to identify structural, readability, proofreading and selected accessibility issues. Findings help reviewers decide what needs attention.
 
 The checker supports content review. It does not replace editorial, accessibility, legal, policy, service-design or user-research judgement.
 
 ## Features
 
-- Reviews one page in a browser side panel
+- Reviews a webpage or Word document in a browser side panel
 - Offers a focused, finding-by-finding review
 - Reviews findings by issue type or in the order they appear on the page
 - Separates authored CMS Lite content, including supported accordions and supplemental components, from shared templates
@@ -21,14 +23,14 @@ The checker supports content review. It does not replace editorial, accessibilit
 - Reviews long paragraphs, substantial content without heading breaks and difficult sections as separate findings so page-wide averages do not hide them; alerts and supported accordions are analysed as separate content segments
 - Includes a small high-confidence Proofreading category for obvious patterns without using AI or a general spelling service
 - Reviews updated guidance for government names, headings, alt text, dates, times, measurements, currency, education terms and Canadian spelling
-- Shows page structure, published metadata, content statistics and link information
+- Shows heading structure, content statistics and link information, plus published metadata for webpages
 - Checks whether web links work when the reviewer grants website access; ordinary public checks are anonymous, while narrowly supported CMS Lite, QA, SharePoint and intranet checks can use the reviewer’s existing browser access
 - Scans up to 100 pasted page addresses into one workbook
 - Exports single-page and batch audit workbooks with a review summary, page-level attention profile, grouped issue views and one row per stored finding
 - Saves exact, rule-specific allowed terms
 - Keeps reports and review position across tabs and browser restarts
 - Warns when a saved review belongs to an earlier page load
-- Collects private beta feedback notes locally and creates one pre-addressed feedback email
+- Collects feedback notes locally and prepares an email for the reviewer to send
 
 ## Install the extension
 
@@ -56,6 +58,20 @@ Use **Open full-page review** for a wider workspace. The larger workspace also c
 **Rescan page** returns to the scan-options screen with the previous choices selected so you can confirm or change the scope before checking the page again.
 
 Choose **Export page results** below **Rescan page** in the checker menu to download or copy the current page's results. Select **Check links** above the issue list to start a separate link check. Link progress, results and controls are available under **Page details → Links and assets**.
+
+## Review a Word document
+
+1. Open the document in Word for the web in **Editing** mode and let it load.
+2. Open the checker and select **Check page**. Allow access to the document site and Office editor if prompted.
+3. Leave the document idle while the checker reads it. Do not edit, select text or scroll within Word during the scan.
+4. Review findings and use **Show again on page** to return to their locations.
+5. Open **Page details** for the heading outline, images, links, content statistics and manual review checklist.
+
+The checker scrolls through the document as it reads. Scanning pauses while Word is hidden and resumes when you return. **Cancel Word scan** stops collection. Long documents can take longer to read.
+
+Word reviews use document content as the scan scope. **Specific section**, colour contrast and saved excluded areas are unavailable for Word documents. The checker reviews browser content and cannot guarantee that every part of the file was available. It warns when a review is incomplete.
+
+For supported checks, finding locations and troubleshooting, see the [Word browser guide](WORD-BROWSER-TESTING.md).
 
 ## CMS Lite pages
 
@@ -85,13 +101,13 @@ For a February 29 update, anniversaries fall on February 28 in non-leap years. B
 
 This check skips missing, hidden, invalid, ambiguous and future dates, CMS Lite editor fields and section-only scans. It uses visible page content, without requesting a page or relying on server modification dates.
 
-## Excluded areas (experimental)
+## Excluded areas
 
 Use **Checker menu → Excluded areas → Choose an area on the page** to skip a shared area outside your review responsibility. The picker starts at the nearest meaningful group, such as navigation, a section or a div containing several content blocks. It avoids jumping to the whole page. Point to an area and click, then adjust its boundary with **Select a larger area** or **Select a smaller area**. The picker shows the element name, such as `div#residentialleftnav`. **Reselect area** lets you choose again in the picker or save form while preserving your draft name and choices.
 
 The picker uses bundled BC Sans. Drag **Move** to reposition it, click it to move to another corner, or focus it and use arrow keys. Keyboard users can focus the selected-element preview and use Up/Down to browse areas, Left/Right to move through the hierarchy, and Enter to select. Escape cancels and restores page interaction.
 
-Enter a descriptive name, such as **Left navigation panel**. **Entire website** is selected first by default; **Only the page below** is the second option, with the actual address shown. Website scope uses the exact scheme, hostname and port. QA and live addresses remain separate. Page-only scope preserves query parameters and ignores fragments. Previous section-scoped exclusions keep their existing coverage until explicitly edited; the save form offers the two current choices.
+Enter a descriptive name, such as **Left navigation panel**. **Entire website** is selected first by default; **Only the page below** is the second option, with the actual address shown. Website scope uses the exact scheme, hostname and port. QA and live addresses remain separate. Page-only scope preserves query parameters and ignores fragments.
 
 **Save and close** keeps your scan settings and saved results. **Save and add another** saves the first area and starts another selection. **Save and rescan** is also available when reviewing saved results. **Edit** changes a saved area's name, scope and link-check choice. **Add to review page** copies an exclusion from another page on the same site; if the area cannot be identified there, the picker asks you to select it. **Show area** and **Show all on page** highlight matching areas while keeping management open. Saving an edit returns to management. Its close button stays visible while scrolling.
 
@@ -107,7 +123,7 @@ Matches are validated on each page. Position-dependent selections require unchan
 
 Batch scans use a snapshot of their starting exclusions, including their link-check choices, when paused and resumed. Matching uses each page's final address. Reports retain their original coverage. Workbooks automatically include a **Review scope** sheet whenever exclusions apply, including in custom workbooks; findings CSV and copied findings also disclose exclusions.
 
-The picker supports the main document on published and QA pages. It does not select inside embedded frames or shadow components, and is unavailable in the CMS Lite editor. Choose the containing area where appropriate, or review the QA/live page.
+The picker supports the main document on published and QA pages. It does not select inside embedded frames or shadow components, and is unavailable in the CMS Lite editor and Word documents. Choose the containing area where appropriate, or review the QA/live page.
 
 ## Allowed terms
 
@@ -117,11 +133,11 @@ For example, `BC Public Service` can be allowed for the **Write B.C. with period
 
 ## Feedback notes
 
-The Feedback area lets beta testers collect several notes before contacting the maintainers. A note can describe an incorrect result, a missed issue, an extension problem or a suggestion.
+The Feedback area lets reviewers collect several notes before contacting the maintainers. A note can describe an incorrect result, a missed issue, an extension problem or a suggestion.
 
-The extension automatically captures a small context snapshot when a note is created. This can include the page title and address, detected site profile, scan scope, page section, related finding, extension version and browser version. Testers can exclude page context from any note before exporting it.
+The extension automatically captures a small context snapshot when a note is created. This can include the page title and address, detected site profile, scan scope, page section, related finding, extension version and browser version. Reviewers can exclude page context from any note before exporting it.
 
-Feedback notes stay on the tester's device. Unsent notes remain until the tester sends or deletes them. Opening a draft does not mark anything sent: the tester confirms **I sent it** before those notes are archived. Archived notes expire after 30 days and do not count toward the next email batch. The extension keeps each email batch below a conservative encoded `mailto:` size so it never intentionally creates a truncated feedback email. **Copy report** can copy unsent notes, all notes or a selected subset; CSV export remains available.
+Feedback notes stay on the reviewer’s device. Unsent notes remain until the reviewer sends or deletes them. Opening a draft does not mark anything sent: the reviewer confirms **I sent it** before those notes are archived. Archived notes expire after 30 days and do not count toward the next email batch. The extension keeps each email batch below a conservative encoded `mailto:` size so it never intentionally creates a truncated feedback email. **Copy report** can copy unsent notes, all notes or a selected subset; CSV export remains available.
 
 ## Reports and batch scans
 
@@ -134,7 +150,7 @@ For one page, **Full audit** is the default Excel workbook and contains:
 - **Links** — the page link inventory and link-check results when available
 - **Metadata** — published page metadata
 
-The only other workbook choice is **Customize workbook**, which keeps sheet-by-sheet choices available without showing a large checklist by default. **Download findings CSV** is available as a separate button, and detailed findings can still be copied. Link checking is offered only when the selected workbook sheets actually use link-check findings, coverage or results; a metadata-only custom workbook does not require a link check.
+Choose **Customize workbook** to select the sheets to include. **Download findings CSV** is available as a separate button, and detailed findings can still be copied. Link checking is offered only when the selected workbook sheets actually use link-check findings, coverage or results; a metadata-only custom workbook does not require a link check.
 
 For batch scans, **Full audit** contains **Summary**, **Pages**, **Site-wide findings**, **Page issue summary**, **Findings detail**, **Links**, **Metadata** and **Scan log**. **Customize workbook** allows an explicit sheet selection when needed. Batch scans can optionally check each unique web destination once after all pages have been scanned, then map that result back to every page that uses the destination. Website access is requested only for destinations found in the batch. Failed scans remain visible in the Pages sheet and Scan log. Incomplete batches expire 7 days after their last saved activity. Completed batches expire after 30 days or when a new batch begins.
 
@@ -144,11 +160,11 @@ Detailed findings are the authoritative evidence layer. Grouped and site-wide sh
 
 ## Privacy and permissions
 
-The checker is intended for government web content that the reviewer is authorized to access, including published, draft, unpublished and signed-in web pages. Do not use it to scan repositories, databases or other systems mainly used to store or manage [personal information](https://www2.gov.bc.ca/gov/content?id=45F56451625849E49141D4AF85D8EEC2).
+The checker is intended for government web content that the reviewer is authorized to access, including published, draft, unpublished and signed-in webpages and Word documents. Do not use it to scan repositories, databases or other systems mainly used to store or manage [personal information](https://www2.gov.bc.ca/gov/content?id=45F56451625849E49141D4AF85D8EEC2).
 
-Page analysis runs locally using fixed JavaScript rules. Page content, findings and reports are not sent to an external analysis service, AI system or the maintainers. The checker makes network requests when needed to check links and to retrieve a small release-status file; the release-status request does not include page content and the last validated policy is reused for up to 24 hours.
+Page and document analysis runs locally using fixed JavaScript rules. Page content, findings and reports are not sent to an external analysis service, AI system or the maintainers. The checker makes network requests when needed to check links and to retrieve a small release-status file; the release-status request does not include page content and the last validated policy is reused for up to 24 hours.
 
-Feedback is not sent automatically. The extension saves feedback notes locally and creates a pre-addressed email draft for the tester to review and send from their email application. Copying and exporting findings are also user initiated. Exports may contain snippets of page content and should be handled like other government work files.
+Feedback is not sent automatically. The extension saves feedback notes locally and creates a pre-addressed email draft for the reviewer to review and send from their email application. Copying and exporting findings are also user initiated. Exports may contain snippets of page content and should be handled like other government work files.
 
 Reports, decisions, allowed terms, feedback notes, settings and review position are stored in local extension storage that is restricted to trusted extension pages. A saved single-page report expires after 7 days, and the newest successful scan of the same page replaces the earlier report. Decisions and notes are retained only while their findings remain in a saved report. Unsent feedback remains until sent or deleted; sent feedback expires after 30 days. Incomplete batch state expires after 7 days and completed batch state after 30 days. Settings provides separate controls for deleting each category of saved data.
 
@@ -162,6 +178,8 @@ CSV exports prefix cells that could otherwise be interpreted as spreadsheet form
 - `checker-core.js` — page extraction and review rules
 - `review-exclusions.js`, `exclusion-picker.js`, `exclusions-ui.js` — saved review scope, page selection and exclusion management
 - `cms-lite-editor.js` — CMS Lite editor field mapping and reveal behaviour
+- `word-online-adapter.js` — Word browser content collection, review mapping and highlighting
+- `WORD-BROWSER-TESTING.md` — Word review instructions, limitations and integration testing
 - `sidepanel.html`, `sidepanel.css`, `sidepanel.js` — side panel and full-page workspace
 - `background.js` — extension startup and side-panel behaviour
 - `fonts/` — bundled BC Sans files and font licence

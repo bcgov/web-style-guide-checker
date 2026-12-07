@@ -12,7 +12,7 @@ const manifest = JSON.parse(read("manifest.json"));
 const packageManifest = JSON.parse(read("package.json"));
 const packageLock = JSON.parse(read("package-lock.json"));
 assert.equal(manifest.manifest_version, 3);
-assert.equal(manifest.version, "1.3.3");
+assert.equal(manifest.version, "1.3.17");
 assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self'; object-src 'self';", "Extension pages must declare an explicit CSP without restricting link-check destinations");
 assert.equal(packageManifest.version, manifest.version, "Package and extension versions must match");
 assert.equal(packageLock.version, packageManifest.version, "Package-lock version must match package.json");
@@ -127,6 +127,7 @@ const staticReferences = [...script.matchAll(/getElementById\(["']([^"']+)["']\)
 staticReferences.forEach(id => assert.ok(ids.includes(id), `JavaScript references missing ID: ${id}`));
 const elementReferences = [...script.matchAll(/elements\[["']([^"']+)["']\]/g)].map(match => match[1]);
 elementReferences.forEach(id => assert.ok(ids.includes(id), `JavaScript element reference missing ID: ${id}`));
+elementReferences.forEach(id => assert.ok(cachedReferences.includes(id), `JavaScript element reference is not registered in cacheElements: ${id}`));
 assert.doesNotMatch(script, /slice\(0,\s*100\)/, "HTTP link checks must not stop at 100 destinations");
 assert.match(script, /const credentials = sessionAware \? "include" : "omit"/, "Only explicitly session-aware checks may send existing browser credentials");
 assert.match(script, /const TRUSTED_SESSION_HOSTS = new Set\(\[[\s\S]*"intranet\.gov\.bc\.ca"[\s\S]*"intranet\.qa\.gov\.bc\.ca"[\s\S]*"bcgov\.sharepoint\.com"/, "Session-aware checking must use an explicit trusted-host allowlist");
@@ -302,7 +303,7 @@ assert.match(script, /if \(locate && !workspaceSurface && finding\.selector\)/, 
 assert.match(html, /<\/div>\s*<div class="review-summary">\s*<div id="list-controls"/, "The findings summary must sit outside the sticky tab row");
 assert.match(script, /function resetGuidedFindingPosition\(\)[\s\S]*querySelector\("\.finding"\)[\s\S]*scrollIntoView\(\{ block: "start" \}\)/, "Finding navigation must place the finding card beneath the sticky tabs");
 assert.match(script, /function resetGuidedFindingPosition\(\)[\s\S]*querySelector\("\.action-confirmation"\)[\s\S]*\(confirmation \|\| finding\)\.scrollIntoView/, "Review confirmations must take scroll priority over the next finding");
-assert.match(script, /highlightSelector\(\s*findingSelectors\(finding\),\s*true,\s*false,\s*finding\.editorSource \|\| null,\s*Number\(finding\.editorRegion\) \|\| null\s*\)/, "Automatic page following must preserve the CMS Lite editor source and region without activating another tab");
+assert.match(script, /highlightSelector\(\s*findingSelectors\(finding\),\s*true,\s*false,\s*finding\.editorSource \|\| null,\s*Number\(finding\.editorRegion\) \|\| null,\s*finding\s*\)/, "Automatic page following must preserve the CMS Lite editor source and region without activating another tab");
 const editorExcludedRules = (script.match(/const editorExcludedRules = new Set\(\[([\s\S]*?)\]\);/) || [])[1] || "";
 assert.doesNotMatch(editorExcludedRules, /undefined-acronym/, "CMS Lite editor aggregation must retain undefined-acronym findings");
 assert.match(script, /editorAcronymFindingIncluded\([\s\S]*earlierEditorTexts[\s\S]*seenEditorAcronyms/, "CMS Lite editor aggregation must reconcile definitions and first use across fields");
