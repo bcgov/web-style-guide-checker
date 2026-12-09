@@ -3885,7 +3885,8 @@
             ? profile === "cms-lite" && editorRegion !== null
               ? `Select the linked phone number and open the Link settings. Set Protocol to Other and enter this URL: ${phoneUrl}.`
               : `Update the phone number link to use this URL: ${phoneUrl}.`
-            : detail || rule[4],
+              : profile === "cms-lite" && ruleId === "non-breaking-space"
+              ? `${detail || rule[4]}\n\nWhen pasting content into CMS Lite, use the editor's Paste button to help remove unwanted non-breaking spaces.`                : detail || rule[4],
         evidence: evidencePrefix + matchedEvidence.text,
         evidenceLines: Array.isArray(meta.evidenceLines)
           ? meta.evidenceLines.map(line => String(line || "")).filter(Boolean)
