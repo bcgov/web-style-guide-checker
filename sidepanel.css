@@ -480,7 +480,37 @@ mark { padding: 0 2px; color: var(--ink); background: #ffe19b; }
   border-top: 1px solid var(--line-strong);
   box-shadow: 0 -3px 12px rgba(37, 36, 35, .1);
 }
-.finding-navigation .next-type { grid-column: 1 / -1; }
+.finding-navigation .next-type {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 7px 10px;
+  color: var(--navy);
+  background: var(--white);
+  border: 1px solid var(--line-strong);
+  font-size: 13px;
+  font-weight: 500;
+}
+.finding-navigation .skip-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+
+.finding-navigation .next-type:hover {
+  background: var(--blue-light);
+}
+.finding-navigation .skip-scope-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--navy);
+  opacity: 0.7;
+  font-size: 12px;
+  text-align: center;
+}
 .finding-navigation .next-type.is-placeholder { visibility: hidden; pointer-events: none; }
 .review-toast { grid-column: 1 / -1; padding: 10px 12px; color: var(--white); background: var(--navy-dark); border-left: 4px solid var(--gold); border-radius: var(--radius-sm); font-size: 13px; overflow-wrap: anywhere; }
 

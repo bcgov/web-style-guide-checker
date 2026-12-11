@@ -4454,7 +4454,6 @@ function updateIssueTypeLabel() {
   if (!groups.length) {
     elements["current-issue-type"].textContent = "No issue types";
     elements["previous-issue-type"].disabled = true;
-    elements["next-issue-type"].disabled = false;
     return;
   }
   const index = currentRuleGroupIndex(groups);
@@ -4883,15 +4882,36 @@ function renderGuidedReview(locate) {
     const restoredIndex = items.findIndex(item => item.fingerprint === state.guidedFingerprint);
     if (restoredIndex >= 0) state.guidedIndex = restoredIndex;
   }
+
   const finding = items[state.guidedIndex];
   state.guidedFingerprint = finding.fingerprint;
   state.selectedRuleId = finding.ruleId;
-  const reviewed = items.reduce((total, item) => total + (effectiveStatus(item) === "open" ? 0 : findingAmount(item)), 0);
-  const remaining = items.reduce((total, item) => total + (effectiveStatus(item) === "open" ? findingAmount(item) : 0), 0);
+
+  const sameTypeFindings = items.filter(
+    item => item.ruleId === finding.ruleId
+  );
+
+  const positionInType = sameTypeFindings.findIndex(
+    item => item.fingerprint === finding.fingerprint
+  ) + 1;
+
+  const totalInType = sameTypeFindings.length;
+
+  const reviewed = items.reduce((total, item) =>
+    total + (effectiveStatus(item) === "open" ? 0 : findingAmount(item)), 0);
+
+  const remaining = items.reduce((total, item) =>
+    total + (effectiveStatus(item) === "open" ? findingAmount(item) : 0), 0);
+
   const skippedOpen = (state.activeReport.issues || [])
-    .filter(item => state.skippedFingerprints.has(item.fingerprint) && effectiveStatus(item) === "open")
+    .filter(item =>
+      state.skippedFingerprints.has(item.fingerprint) &&
+      effectiveStatus(item) === "open"
+    )
     .reduce((total, item) => total + findingAmount(item), 0);
-  elements["guided-progress"].textContent = `${reviewed} reviewed · ${remaining} in review${skippedOpen ? ` · ${skippedOpen} skipped` : ""}`;
+
+  elements["guided-progress"].textContent =
+    `Finding ${positionInType} of ${totalInType} of this type`;
   const confirmation = state.decisionMessage
     ? `<div class="action-confirmation" role="status"><span>${escapeHtml(state.decisionMessage)}</span>${state.pendingDecision ? `<button class="undo-decision" type="button" data-fingerprint="${escapeHtml(state.pendingDecision.fingerprint)}">Undo</button>` : ""}</div>`
     : "";
@@ -4907,7 +4927,20 @@ function renderGuidedReview(locate) {
   elements["next-issue-type"].disabled = false;
   elements["next-issue-type"].setAttribute("aria-hidden", "false");
   elements["next-issue-type"].tabIndex = 0;
-  elements["next-issue-type"].textContent = "Skip remaining findings of this type";
+  const skipCount = items
+    .slice(state.guidedIndex)
+    .filter(item =>
+      item.ruleId === finding.ruleId &&
+      effectiveStatus(item) === "open"
+    )
+    .reduce((total, item) => total + findingAmount(item), 0);
+
+  elements["next-issue-type"].querySelector(".skip-label").textContent =
+    `Skip ${skipCount} finding${skipCount === 1 ? "" : "s"} of this type`;
+
+  elements["next-issue-type"].disabled = skipCount === 0;
+
+  elements["next-issue-type"].disabled = skipCount === 0;
   if (locate) requestAnimationFrame(resetGuidedFindingPosition);
   if (locate && !workspaceSurface && finding.selector) {
     highlightSelector(

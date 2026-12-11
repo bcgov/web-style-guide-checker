@@ -176,34 +176,44 @@
               </button>
             </section>
 
-            <section id="guided-review-panel" class="review-panel finding-review-panel" role="tabpanel" aria-labelledby="findings-review-tab" hidden>
+            <section id="guided-review-panel" class="review-panel finding-review-panel" role="tabpanel"
+              aria-labelledby="findings-review-tab" hidden>
               <div class="finding-review-heading">
                 <button id="review-back-button" class="text-button back-button" type="button">← All findings</button>
                 <span id="guided-progress"></span>
               </div>
-              <p id="workspace-review-note" class="workspace-review-note" hidden>This review is open in a separate tab. Use <strong>Show in source tab</strong> to return to the scanned page.</p>
+              <p id="workspace-review-note" class="workspace-review-note" hidden>This review is open in a separate tab. Use
+                <strong>Show in source tab</strong> to return to the scanned page.</p>
               <div id="guided-finding"></div>
               <nav class="finding-navigation" aria-label="Finding navigation">
                 <div id="review-toast" class="review-toast" role="status" aria-live="polite" hidden></div>
                 <button id="guided-previous" class="button secondary" type="button">Previous</button>
                 <button id="guided-next" class="button primary" type="button">Next</button>
-                <button id="next-issue-type" class="text-button next-type" type="button">Skip remaining findings of this type</button>
-                <button id="previous-issue-type" class="visually-hidden" type="button" tabindex="-1">Previous issue type</button>
-                <span id="current-issue-type" class="visually-hidden"></span>
-              </nav>
-            </section>
-
-            <section id="page-details-panel" class="review-panel details-panel" tabindex="-1" role="tabpanel" aria-labelledby="details-review-tab" hidden>
-              <div id="page-scan-coverage" class="page-scan-coverage">
-                <p id="optional-exclusions-summary" class="detail-help" hidden></p>
-                <div id="exclusion-report-summary"><button id="manage-report-exclusions" class="text-button" type="button">Excluded areas (0)</button></div>
-                <p id="exclusion-report-text" class="hint" role="status" hidden></p>
-              </div>
-              <div id="page-details" tabindex="-1"></div>
-              <details id="manual-review" class="manual-review">
-                <summary>Manual review checklist</summary>
-                <p>These checks need your judgement.</p>
-                <div id="manual-checks"></div>
+                <button id="next-issue-type" class="button secondary next-type" type="button">
+                  <svg class="skip-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="5 4 15 12 5 20 5 4"></polygon>
+                    <line x1="19" y1="5" x2="19" y2="19"></line>
+                  </svg>
+                  <span class="skip-label">Skip remaining findings of this type</span>
+                  </button>
+                  <p class="skip-scope-note">Current review only</p>
+                  <span id="current-issue-type" class="visually-hidden"></span>
+                  </nav>
+                  </section>
+                  <section id="page-details-panel" class="review-panel details-panel" tabindex="-1" role="tabpanel"
+                    aria-labelledby="details-review-tab" hidden>
+                    <div id="page-scan-coverage" class="page-scan-coverage">
+                      <p id="optional-exclusions-summary" class="detail-help" hidden></p>
+                      <div id="exclusion-report-summary"><button id="manage-report-exclusions" class="text-button" type="button">Excluded
+                          areas (0)</button></div>
+                      <p id="exclusion-report-text" class="hint" role="status" hidden></p>
+                    </div>
+                    <div id="page-details" tabindex="-1"></div>
+                    <details id="manual-review" class="manual-review">
+                      <summary>Manual review checklist</summary>
+                      <p>These checks need your judgement.</p>
+                      <div id="manual-checks"></div>
               </details>
               <div id="word-troubleshooting" hidden>
                 <button id="copy-word-details" class="text-button" type="button">Copy Word details</button>
