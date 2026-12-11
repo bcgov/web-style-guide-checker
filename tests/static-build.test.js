@@ -318,7 +318,23 @@ assert.match(script, /state\.guidedIndex === 0/, "Previous must remain available
 assert.match(script, /chrome\.permissions\.request\(\{ origins \}\)/, "Link checking must request access to linked sites");
 assert.match(script, /state:\s*"permission-denied"/, "Declined link access must be reported clearly");
 assert.match(script, /savedExceptions\.filter/, "Unsafe saved exceptions must be removed during migration");
-assert.match(script, /elements\["next-issue-type"\]\.textContent = "Skip remaining findings of this type"/, "Guided review must keep the skip-type action available in either review order");
+assert.match(
+  html,
+  /id="next-issue-type"[\s\S]*?class="skip-label"/,
+  "Guided review must retain the skip button and its label"
+);
+
+assert.match(
+  script,
+  /elements\["next-issue-type"\]\.querySelector\("\.skip-label"\)\.textContent\s*=/,
+  "Guided review must update the skip button label dynamically"
+);
+
+assert.match(
+  script,
+  /function jumpIssueType\(amount\)[\s\S]*?skipRemainingIssueType\(\)/,
+  "Skipping an issue type must use the existing skip functionality"
+);
 assert.doesNotMatch(script, /<summary>More actions<\/summary>/, "Exact-term actions must remain visible");
 assert.match(script, /"Finding ID", "Page", "Page URL", "Where on the page"/, "Detailed finding exports must retain individual evidence and location");
 assert.match(script, /"Issue", "Area", "Category", "Review level", "Status", "Findings"/, "Issue summaries must use plain-language grouped columns");
