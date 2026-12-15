@@ -2221,7 +2221,9 @@ function mimeAssetType(contentType, disposition, finalUrl) {
   const mappings = [
     ["application/pdf", "PDF"], ["application/msword", "DOC"],
     ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "DOCX"],
-    ["application/vnd.ms-excel", "XLS"], ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "XLSX"],
+    ["application/vnd.ms-excel.sheet.macroenabled.12", "XLSM"],
+    ["application/vnd.ms-excel", "XLS"],
+    ["application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "XLSX"],
     ["text/csv", "CSV"], ["application/vnd.ms-powerpoint", "PPT"],
     ["application/vnd.openxmlformats-officedocument.presentationml.presentation", "PPTX"],
     ["application/rtf", "RTF"], ["text/plain", "TXT"], ["application/zip", "ZIP"]
@@ -3123,10 +3125,10 @@ async function measureEditorAssetInPage(result, timeoutMs) {
   }
 
   function mimeAssetType(type, disposition, url) {
-      if (/^(?:application\/(?:pdf|msword|vnd\.|rtf|zip|octet-stream)|text\/(?:plain|csv))\b/i.test(type)) return "document";
-      try { return /\.(?:pdf|docx?|xlsx?|csv|pptx?|rtf|txt|odt|ods|odp|zip)$/i.test(new URL(url).pathname) ? "document" : ""; }
-      catch (_) { return ""; }
-    }
+    if (/^(?:application\/(?:pdf|msword|vnd\.|rtf|zip|octet-stream)|text\/(?:plain|csv))\b/i.test(type)) return "document";
+    try { return /\.(?:pdf|docx?|xls[xm]?|csv|pptx?|rtf|txt|odt|ods|odp|zip)$/i.test(new URL(url).pathname) ? "document" : ""; }
+    catch (_) { return ""; }
+  }
   async function measureInSession(result, signal) {
     // Only called for a successful asset request within the current editor session.
     // Keep the original result if this optional size check fails.

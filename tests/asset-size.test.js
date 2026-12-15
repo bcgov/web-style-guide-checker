@@ -77,6 +77,54 @@ function fixture(context, text = "Application form (PDF)", extra = {}) {
   }
   return { asset, report };
 }
+test("Excel file extensions recognize XLS, XLSX and XLSM", () => {
+  const { context } = environment(response(250 * 1024));
+  const { assetTypeFromUrl } = context.BCWebStyleGuideChecker.helpers;
+
+  for (const type of ["XLS", "XLSX", "XLSM"]) {
+    assert.equal(
+      assetTypeFromUrl(`https://www2.gov.bc.ca/assets/form.${type.toLowerCase()}`),
+      type
+    );
+  }
+});
+
+test("XLSM file labels recognize valid and incomplete formatting", () => {
+  const { context } = environment(response(250 * 1024));
+  const { assetLabel } = context.BCWebStyleGuideChecker.helpers;
+
+  const valid = assetLabel("Form (XLSM, 250KB)");
+  assert.equal(valid.valid, true);
+  assert.equal(valid.type, "XLSM");
+  assert.equal(valid.size, 250);
+  assert.equal(valid.unit, "KB");
+
+  const missingSize = assetLabel("Form (XLSM)");
+  assert.equal(missingSize.status, "missing-size");
+  assert.equal(missingSize.type, "XLSM");
+
+  assert.equal(assetLabel("Form").status, "missing-label");
+  assert.equal(assetLabel("Form (XLSM 250KB)").valid, false);
+  assert.equal(assetLabel("Form (XLSM, 250.KB)").valid, false);
+  assert.equal(assetLabel("Form (XLSM, 250 KB)").status, "size-spacing");
+});
+
+test("Excel MIME types distinguish XLSM from XLS and XLSX", () => {
+  const { context } = environment(response(250 * 1024));
+
+  assert.equal(
+    context.mimeAssetType("application/vnd.ms-excel.sheet.macroEnabled.12", "", ""),
+    "XLSM"
+  );
+  assert.equal(
+    context.mimeAssetType("application/vnd.ms-excel", "", ""),
+    "XLS"
+  );
+  assert.equal(
+    context.mimeAssetType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "", ""),
+    "XLSX"
+  );
+});
 
 for (const measured of [2.21, 2.3, 2.39, 2.2, 2.4]) {
   test(`2.3MB accepts ${measured}MB, including inclusive tolerance boundaries`, async () => {
