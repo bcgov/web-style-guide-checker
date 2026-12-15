@@ -1227,7 +1227,7 @@
   ].join(",");
 
   const ASSET_TYPES = {
-    pdf: "PDF", doc: "DOC", docx: "DOCX", xls: "XLS", xlsx: "XLSX", csv: "CSV",
+    pdf: "PDF", doc: "DOC", docx: "DOCX", xls: "XLS", xlsx: "XLSX", xlsm: "XLSM", csv: "CSV",
     ppt: "PPT", pptx: "PPTX", rtf: "RTF", txt: "TXT", odt: "ODT", ods: "ODS",
     odp: "ODP", zip: "ZIP"
   };
@@ -1966,7 +1966,7 @@
       ranges.push({ start, end: start + handle[1].length });
     }
     collect(/\b(?:mailto|tel|urn|doi|data):[^\s<>]+/gi);
-    collect(/\b[A-Z0-9][A-Z0-9_.-]*\.(?:7z|csv|docx?|gif|html?|jpe?g|js|json|ods|odt|odp|pdf|png|pptx?|rar|rtf|svg|txt|webp|xlsx?|xml|zip)\b/gi);
+    collect(/\b[A-Z0-9][A-Z0-9_.-]*\.(?:7z|csv|docx?|gif|html?|jpe?g|js|json|ods|odt|odp|pdf|png|pptx?|rar|rtf|svg|txt|webp|xls[xm]?|xml|zip)\b/gi);
     collect(/\b(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+(?:app|biz|ca|cloud|co|com|dev|edu|gov|info|int|io|mil|net|online|org|site|uk|us)\b(?:\/[^\s]*)?/gi);
     return ranges;
   }
@@ -3129,7 +3129,7 @@
 
   function assetLabel(value) {
     const text = normalizeSpace(value);
-    const full = text.match(/[\[(](PDF|DOCX?|XLSX?|CSV|PPTX?|RTF|TXT|ODT|ODS|ODP|ZIP),\s*(\d+(?:\.\d{1,2})?)(\s*)(KB|MB|GB)[\])]/i);
+    const full = text.match(/[\[(](PDF|DOCX?|XLS[XM]?|CSV|PPTX?|RTF|TXT|ODT|ODS|ODP|ZIP),\s*(\d+(?:\.\d{1,2})?)(\s*)(KB|MB|GB)[\])]/i);
     if (full) {
       const status = full[3] ? "size-spacing" : "valid";
       return {
@@ -3143,7 +3143,7 @@
         replacement: `${full[2]}${full[4]}`
       };
     }
-    const malformedSize = text.match(/([\[(])(PDF|DOCX?|XLSX?|CSV|PPTX?|RTF|TXT|ODT|ODS|ODP|ZIP),\s*(\d+)\.(\s*)(KB|MB|GB)([\])])/i);
+    const malformedSize = text.match(/([\[(])(PDF|DOCX?|XLS[XM]?|CSV|PPTX?|RTF|TXT|ODT|ODS|ODP|ZIP),\s*(\d+)\.(\s*)(KB|MB|GB)([\])])/i);
     if (malformedSize) {
       return {
         valid: false,
@@ -3156,7 +3156,7 @@
         replacement: ""
       };
     }
-    const malformed = text.match(/([\[(])(PDF|DOCX?|XLSX?|CSV|PPTX?|RTF|TXT|ODT|ODS|ODP|ZIP)\s+(\d+(?:\.\d{1,2})?)\s*(KB|MB|GB)([\])])/i);
+    const malformed = text.match(/([\[(])(PDF|DOCX?|XLS[XM]?|CSV|PPTX?|RTF|TXT|ODT|ODS|ODP|ZIP)\s+(\d+(?:\.\d{1,2})?)\s*(KB|MB|GB)([\])])/i);
     if (malformed) {
       return {
         valid: false,
@@ -3173,7 +3173,7 @@
     if (sizeOnly) {
       return { valid: false, status: "missing-type", type: "", size: Number(sizeOnly[1]), unit: sizeOnly[2].toUpperCase(), raw: sizeOnly[0], sizeText: `${sizeOnly[1]} ${sizeOnly[2]}`.replace(/\s+/, " "), replacement: "" };
     }
-    const typeOnly = text.match(/[\[(](PDF|DOCX?|XLSX?|CSV|PPTX?|RTF|TXT|ODT|ODS|ODP|ZIP)(?:[\])]|,)/i);
+    const typeOnly = text.match(/[\[(](PDF|DOCX?|XLS[XM]?|CSV|PPTX?|RTF|TXT|ODT|ODS|ODP|ZIP)(?:[\])]|,)/i);
     return { valid: false, status: typeOnly ? "missing-size" : "missing-label", type: typeOnly ? typeOnly[1].toUpperCase() : "", size: null, unit: "", raw: typeOnly ? typeOnly[0] : "", sizeText: "", replacement: "" };
   }
 
